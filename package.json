@@ -2,7 +2,7 @@
   "name": "vs-agent-mgr",
   "displayName": "Agent Session Manager",
   "description": "All your Claude Code sessions, grouped by repo and worktree: resume them, start new ones, get alerts and watch your quota.",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "publisher": "lfern",
   "private": true,
   "license": "MIT",
