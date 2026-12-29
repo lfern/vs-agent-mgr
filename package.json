@@ -423,6 +423,7 @@
     "lint": "eslint .",
     "check": "npm run lint && npm test",
     "test": "npm run build && node --test out/test/*.test.js",
+    "test:ui": "npm run build && node --test out/test/ui/*.ui.js",
     "package": "npm run build && npx --yes @vscode/vsce@4 package"
   },
   "devDependencies": {
@@ -430,6 +431,7 @@
     "@types/node": "^20.0.0",
     "@types/vscode": "1.93.0",
     "eslint": "^10.17.0",
+    "playwright-core": "1.63.0",
     "typescript": "^5.6.0",
     "typescript-eslint": "^8.79.0"
   }

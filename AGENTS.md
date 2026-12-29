@@ -10,9 +10,14 @@ disagree, follow the rules, and see "Known debt" below.
 
     npm ci
     npm run check      # lint and tests: must pass before any commit
+    npm run test:ui    # opens a real VS Code: only on your machine, about 1 minute
     npm run package    # creates the .vsix
 
 One test: `npm run build && node --test --test-name-pattern='part of the name' out/test/*.test.js`
+
+The interface tests (`test/ui/`) need Linux and a browser. The first time, run
+`npx playwright-core install --with-deps chromium-headless-shell`. They also download VS Code to
+`.vscode-test/` (600 MB). If one fails, see `.vscode-test/failure.png`.
 
 ## Architecture
 
@@ -50,8 +55,10 @@ Logic and bug fixes follow TDD:
 - Use temporary folders and invented data. Never read the real home folder, history or accounts, and
   never call the network or a real agent.
 - Pass the time and the environment as arguments instead of depending on the machine.
-- Code that needs VS Code has no automated tests yet. Say in the PR what you checked by hand, and
-  never claim that something was tested if it was not.
+- Run `npm run test:ui` before a release and when a change touches terminals, tabs or the lists. It is
+  slow and depends on how VS Code looks, so it is not in GitHub Actions: say in the PR if you ran it.
+- Keep the interface tests few, for what only a real VS Code can show. The rest goes in logic tests.
+- Say in the PR what you checked by hand, and never claim that something was tested if it was not.
 
 ## Language and privacy
 
@@ -78,6 +85,6 @@ Logic and bug fixes follow TDD:
 
 ## Known debt: do not imitate
 
-- The files that use VS Code have no tests.
+- The files that use VS Code only have the few tests of `test/ui/`.
 - `test/core.test.ts` mixes the tests of many modules. Put new ones in `test/<module>.test.ts`.
 - Some lines are too long. Aim for 120 characters.
