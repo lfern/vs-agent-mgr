@@ -20,8 +20,9 @@ if (resumed < 0) process.exit(1);
 const id = args[resumed + 1];
 appendFileSync(process.env.HOME + '/started.log', id + '\\n');
 const title = JSON.parse(readFileSync(process.env.HOME + '/titles.json', 'utf8'))[id];
-process.stdout.write('\\x1b]0;' + title + '\\x07demo session: ' + title + '\\r\\n');
-setInterval(() => {}, 1000);
+process.stdout.write('demo session: ' + title + '\\r\\n');
+// Again and again, like a real agent: VS Code ignores it until it knows what is running.
+setInterval(() => process.stdout.write('\\x1b]0;' + title + '\\x07'), 500);
 `;
 
 /** An invented home folder, with repos, sessions and a fake agent. */

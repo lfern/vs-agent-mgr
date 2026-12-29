@@ -24,6 +24,8 @@ export class VscodeWindow {
   /** Opens a repo in the list, to see its sessions. */
   async expand(repo: string): Promise<void> {
     await this.repos.filter({ hasText: repo }).first().click();
+    // Otherwise the tooltip of the repo may cover its sessions.
+    await this.page.mouse.move(700, 600);
   }
 
   session(title: string): Locator {
