@@ -5,9 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [0.3.0] - 2026-12-29
 
 ### Added
-- "Añadir repo…" (add a repo): choose any folder to start a session in it or just add it to the list,
-  even if you have never used Claude there.
-- "Quitar de la lista" (remove from the list), for repos without sessions.
+- Add a repo: choose any folder to start a session in it or just add it to the list, even if you have
+  never used Claude there.
+- Remove a repo from the list, if it has no sessions.
 - The account of each repo is detected with direnv (`CLAUDE_CONFIG_DIR` in its `.envrc`) and your shell.
 
 ### Changed
@@ -17,7 +17,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [0.2.6] - 2026-12-28
 
 ### Added
-- "Sesiones abiertas" (open sessions) view, with those of every window.
+- Open sessions view, with those of every window.
 - ⭐ and 🔔 marks on the tabs of sessions that have finished or need you.
 
 ## [0.2.5] - 2026-12-28
