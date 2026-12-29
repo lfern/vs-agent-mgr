@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { Inbox } from './inbox';
 import { t } from './l10n';
+import { isNewShell, isRunning, lostSessions, processesOf, type Launch } from './launches';
 import { SIGNAL_ENV, USAGE_ENV, type AgentSignal } from './model';
 import { withoutShell } from './shell';
 import type { SessionState } from './signals';
@@ -32,20 +33,6 @@ interface ShowRequest {
   /** The window that has it: see `currentWindow`. */
   folder: string;
   signalFile: string;
-}
-
-/** Saved for each terminal we start, so a reloaded window can find its terminals again. */
-interface Launch {
-  /** The window that has it, if it can be found again: see `currentWindow`. */
-  window?: string;
-  signalFile: string;
-  command: string;
-  pid?: number;
-  sessionId?: string;
-  title?: string;
-  cwd?: string;
-  /** Where the agent was at its last event: it can move to a worktree or another folder. */
-  agentFolder?: string;
 }
 
 /** A session running now. */
@@ -94,6 +81,8 @@ export class Launcher implements vscode.Disposable {
   async start(): Promise<void> {
     this.subscriptions.push(
       vscode.window.onDidCloseTerminal((terminal) => {
+        // The window is closing or reloading: what it had open is needed to bring it back.
+        if (terminal.exitStatus?.reason === vscode.TerminalExitReason.Shutdown) return;
         const own = this.open.find((o) => o.terminal === terminal);
         this.forget(terminal);
         const byUser = this.closing.delete(terminal) || terminal.exitStatus?.reason === vscode.TerminalExitReason.User;
@@ -149,7 +138,7 @@ export class Launcher implements vscode.Disposable {
 
   /** Every session running, in this window or in another. */
   async sessions(): Promise<OpenSession[]> {
-    const others = (await this.readLaunches()).filter((l) => isAlive(l.pid) && !this.owns(l.signalFile));
+    const others = (await this.readRunning()).filter((l) => !this.owns(l.signalFile));
     const pick = ({ signalFile, sessionId, title, cwd, agentFolder }: Launch, here: boolean) =>
       ({ signalFile, sessionId, title, cwd, agentFolder, here });
     return [...this.open.map((o) => pick(o, true)), ...others.map((l) => pick(l, false))];
@@ -181,6 +170,39 @@ export class Launcher implements vscode.Disposable {
       let left = TITLE_REPEATS;
       own.titleTimer = setInterval(() => (left-- > 0 ? write() : clearInterval(own.titleTimer)), 1000);
     }
+  }
+
+  /** Sessions that this window had when it closed and are not running any more. */
+  async lost(): Promise<Launch[]> {
+    const launches = await this.readLaunches();
+    return lostSessions(launches, await processesOf(launches.map((l) => l.pid)), currentWindow());
+  }
+
+  /** Stops offering the sessions that this window lost. */
+  async forgetLost(): Promise<void> {
+    const launches = await this.readLaunches();
+    const processes = await processesOf(launches.map((l) => l.pid));
+    const gone = launches.filter((l) =>
+      l.window === currentWindow() && !this.owns(l.signalFile) && !isRunning(l, processes));
+    for (const { signalFile } of gone) {
+      await this.launches.take(this.launchFile(signalFile));
+      this.onForget(signalFile);
+    }
+  }
+
+  /**
+   * When VS Code cannot recover the terminals of lost sessions, it leaves an empty shell in each tab.
+   * They look like any other, so they are only closed if there is nothing else they could be.
+   */
+  async closeEmptyShells(lost: number): Promise<void> {
+    const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((tab) => tab.input instanceof vscode.TabInputTerminal);
+    if (this.open.length || tabs.length > lost) return;
+    const { terminals } = vscode.window;
+    const pids = await Promise.all(terminals.map((terminal) => terminal.processId));
+    const shells = await processesOf(pids);
+    const untouched = terminals.every((terminal, i) =>
+      !terminal.state.isInteractedWith && isNewShell(shells.get(pids[i] ?? 0), process.uptime()));
+    if (untouched) await vscode.window.tabGroups.close(tabs);
   }
 
   owns(signalFile: string): boolean {
@@ -216,7 +238,7 @@ export class Launcher implements vscode.Disposable {
   private async showRunning(sessionId: string): Promise<boolean> {
     const own = this.open.find((o) => o.sessionId === sessionId);
     if (own) return this.show(own.signalFile);
-    const launch = (await this.readLaunches()).find((l) => l.sessionId === sessionId && isAlive(l.pid));
+    const launch = (await this.readRunning()).find((l) => l.sessionId === sessionId);
     return !!launch && this.show(launch.signalFile);
   }
 
@@ -309,7 +331,7 @@ export class Launcher implements vscode.Disposable {
   }
 
   private async findOwnTerminals(): Promise<void> {
-    const launches = await this.readLaunches();
+    const launches = await this.readRunning();
     for (const terminal of vscode.window.terminals) {
       const pid = await terminal.processId;
       const launch = pid && launches.find((l) => l.pid === pid);
@@ -325,6 +347,12 @@ export class Launcher implements vscode.Disposable {
         return [];
       }
     });
+  }
+
+  private async readRunning(): Promise<Launch[]> {
+    const launches = await this.readLaunches();
+    const processes = await processesOf(launches.map((l) => l.pid));
+    return launches.filter((l) => isRunning(l, processes));
   }
 
   private async readLaunch(signalFile: string): Promise<Launch | undefined> {
