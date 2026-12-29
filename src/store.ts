@@ -8,6 +8,8 @@ export interface Project {
 }
 
 export interface State {
+  /** Repos added by hand, listed even without sessions. */
+  added: { path: string; at: number }[];
   pinned: string[];
   projects: Project[];
   showAutomated: boolean;
@@ -53,12 +55,23 @@ export class JsonFile<T extends object> {
 export type Store = JsonFile<State>;
 
 export function openStore(file: string): Store {
-  return new JsonFile<State>(file, () => ({ pinned: [], projects: [], showAutomated: false }));
+  return new JsonFile<State>(file, () => ({ added: [], pinned: [], projects: [], showAutomated: false }));
 }
 
 export function moveToProject(state: State, repos: string[], projectId: string | undefined): void {
   for (const project of state.projects) project.repos = project.repos.filter((r) => !repos.includes(r));
   state.projects.find((p) => p.id === projectId)?.repos.push(...repos);
+}
+
+export function addRepo(state: State, repo: string, at = Date.now()): void {
+  if (!state.added.some((a) => a.path === repo)) state.added.push({ path: repo, at });
+}
+
+/** Forgets repos added by hand, with their pin and project. */
+export function removeRepos(state: State, repos: string[]): void {
+  state.added = state.added.filter((a) => !repos.includes(a.path));
+  state.pinned = state.pinned.filter((r) => !repos.includes(r));
+  moveToProject(state, repos, undefined);
 }
 
 /** Written whole, then renamed, so nobody reads half a file. */

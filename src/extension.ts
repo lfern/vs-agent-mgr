@@ -3,13 +3,14 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { ClaudeAdapter } from './agents/claude/adapter';
 import { Launcher, type OpenSession } from './launcher';
-import { accountsOf } from './catalog';
-import type { Account, AgentAdapter, AgentSession } from './model';
+import { accountsOf, accountsToOffer } from './catalog';
+import { resolveCheckout } from './git';
+import type { Account, AgentAdapter, AgentSession, DetectedAccount } from './model';
 import { OpenSessionsView } from './openSessions';
 import { QuotaMonitor } from './quotaMonitor';
 import { Signals, type Alert } from './signals';
 import { playSound } from './sound';
-import { moveToProject, openStore, type Store } from './store';
+import { addRepo, moveToProject, openStore, removeRepos, type Store } from './store';
 import { RepoTree, type Node } from './tree';
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
@@ -104,10 +105,21 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     void quota.showOnly(tree.accountId, tree.account);
   };
 
-  const askAccount = async (accounts: Account[], title: string) =>
-    accounts.length < 2
-      ? accounts[0]
-      : (await vscode.window.showQuickPick(accounts.map((a) => ({ label: a.label, account: a })), { title }))?.account;
+  /** All accounts, and the one the user has set for a folder. */
+  const readAccounts = (folder: string) =>
+    vscode.window.withProgress({ location: { viewId: 'agentMgr.repos' } }, async () => {
+      // Claude is the only agent for now.
+      const [all, detected] = await Promise.all([adapters[0].listAccounts(), adapters[0].detectAccount(folder)]);
+      return { all, detected };
+    });
+
+  const whyAccount = (account: Account, { account: found, source }: DetectedAccount) =>
+    account.id !== found?.id ? undefined : source === 'folder' ? 'según su .envrc' : 'tu cuenta por defecto';
+
+  const accountHelp = ({ source }: DetectedAccount) =>
+    source === 'unknown'
+      ? 'No se ha podido saber su cuenta. Si tiene un .envrc, puede que falte "direnv allow".'
+      : undefined;
 
   const resume = async (node: Node, ownWindow: boolean) => {
     if (node.kind !== 'session') return;
@@ -144,9 +156,23 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const newSession = async (node: Node, ownWindow: boolean) => {
     if (node.kind !== 'repo' && node.kind !== 'worktree') return;
     const folder = node.kind === 'repo' ? node.repo.path : node.worktree.folder;
-    const account = await askAccount(accountsOf(node.repo), '¿Con qué cuenta?');
-    const adapter = adapters.find((a) => account?.id.startsWith(`${a.id}:`));
-    if (!account || !adapter) return;
+    const { all, detected } = await readAccounts(folder);
+    const accounts = accountsToOffer(accountsOf(node.repo), all, detected);
+    const account =
+      accounts.length < 2
+        ? accounts[0]
+        : (
+            await vscode.window.showQuickPick(
+              accounts.map((a) => ({ label: a.label, description: whyAccount(a, detected), account: a })),
+              { title: `${path.basename(folder)}: ¿con qué cuenta?`, placeHolder: accountHelp(detected) },
+            )
+          )?.account;
+    if (account) await startSession(account, folder, ownWindow);
+  };
+
+  const startSession = async (account: Account, folder: string, ownWindow: boolean) => {
+    const adapter = adapters.find((a) => account.id.startsWith(`${a.id}:`));
+    if (!adapter) return;
     await launcher.run(
       {
         kind: 'run',
@@ -158,6 +184,45 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       },
       ownWindow,
     );
+  };
+
+  /** Any folder, used before or not: adds it to the list and, if wanted, starts a session. */
+  const addFolder = async () => {
+    await tree.refresh();
+    const parents = tree.repos.map((r) => path.dirname(r.path));
+    const count = (dir: string) => parents.filter((p) => p === dir).length;
+    const usual = [...parents].sort((a, b) => count(b) - count(a))[0];
+    const [picked] =
+      (await vscode.window.showOpenDialog({
+        title: 'Añadir repo',
+        openLabel: 'Añadir',
+        canSelectFiles: false,
+        canSelectFolders: true,
+        defaultUri: usual ? vscode.Uri.file(usual) : undefined,
+      })) ?? [];
+    if (!picked) return;
+
+    const { repo, folder } = await resolveCheckout(picked.fsPath);
+    const known = tree.repos.find((r) => r.path === repo);
+    const { all, detected } = await readAccounts(folder);
+    const [first, ...others] = accountsToOffer([], all, detected);
+    const rest = [...others, ...all].filter((a, i, list) => a.id !== first?.id && list.findIndex((b) => b.id === a.id) === i);
+    const open = (account: Account) => ({
+      label: `$(comment-discussion) Abrir Claude con ${account.label}`,
+      description: whyAccount(account, detected),
+      account: account as Account | undefined,
+    });
+    const onlyAdd = { label: '$(add) Solo añadir a la lista', description: undefined, account: undefined };
+    const choice = await vscode.window.showQuickPick(
+      [...(first ? [open(first)] : []), ...(known ? [] : [onlyAdd]), ...rest.map(open)],
+      {
+        title: known ? `${path.basename(repo)} ya está en la lista` : `${path.basename(repo)}: ¿qué quieres hacer?`,
+        placeHolder: accountHelp(detected),
+      },
+    );
+    if (!choice) return;
+    if (!known) await change((s) => addRepo(s, repo));
+    if (choice.account) await startSession(choice.account, folder, false);
   };
 
   const search = (query: string) => {
@@ -195,6 +260,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
     resume: (node) => resume(node, false),
     resumeInWindow: (node) => resume(node, true),
+    addRepo: addFolder,
+    removeRepo: (node, selected) => {
+      const chosen = selected?.includes(node) ? selected : [node];
+      // Only those without sessions: the others would come back from the history.
+      const repos = chosen.flatMap((n) =>
+        n.kind === 'repo' && !n.repo.main.length && !n.repo.worktrees.length ? [n.repo.path] : [],
+      );
+      return change((s) => removeRepos(s, repos));
+    },
     newSession: (node) => newSession(node, false),
     newSessionInWindow: (node) => newSession(node, true),
 

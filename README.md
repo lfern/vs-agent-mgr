@@ -1,61 +1,87 @@
 # Agent Manager
 
-Extensión de VS Code que muestra todos los repos en los que has usado Claude Code, con sus
-sesiones. No hay que configurar rutas: se leen del historial local.
+[Español](README.es.md)
 
-- **Lista:** repos recientes arriba, con los worktrees dentro de su repo principal.
-- **Buscador:** por proyecto, repo y título.
-- **Proyectos:** grupos tuyos de repos, sin relación con su carpeta. Arrastra un repo o usa
-  "Mover a proyecto…". También puedes fijar repos arriba.
-- **Cuentas:** elige una para ver solo sus proyectos, repos y sesiones, o "Todas". Cada carpeta
-  `~/.claude*` con historial es una cuenta.
-- **Abrir:** al hacer clic en una sesión se reanuda en una pestaña del editor, en esta ventana y
-  con su cuenta. Con clic derecho se abre en la ventana de su repo
-  (nueva, si no la hay); si ya estaba abierta aquí, pregunta antes de moverla. El botón `+` empieza una nueva.
-  Al salir de Claude se cierra la pestaña; si falla, el error queda a la vista hasta pulsar Intro.
-- **Sesiones abiertas:** las que están en marcha, en esta ventana o en otra, con su estado. Las que
-  esperan van primero. Un clic lleva a ellas.
-- **Avisos:** cuando una sesión abierta desde aquí termina (⭐) o te necesita (🔔), aparece un aviso,
-  un contador en el icono y una marca en las listas y en su pestaña, hasta que la miras.
-- **Cuota:** la barra de estado muestra la ventana de 5 h, la semana y lo gastado hoy, y avisa
-  al acercarte a los límites.
+VS Code extension that shows every repo where you have used Claude Code, with its sessions. There are
+no paths to configure: they are read from the local history. The interface is in Spanish only for now.
 
-Las sesiones lanzadas por scripts (`sdk-cli`) están ocultas; se muestran desde el menú `…`.
+- **List:** recent repos first, with worktrees inside their main repo.
+- **Add a repo:** the `+` in the header opens the folder picker, to start in a repo where you have not
+  used Claude yet, or just to add it to the list. Right-click to remove it, while it has no sessions.
+- **Search:** by project, repo and title.
+- **Projects:** your own groups of repos, whatever folder they are in. Drag a repo or use
+  "Mover a proyecto…". You can also pin repos to the top.
+- **Accounts:** choose one to see only its projects, repos and sessions, or "Todas" for all. Each
+  `~/.claude*` folder with history is an account.
+  A new session uses the account set in the repo's `.envrc` (direnv, `CLAUDE_CONFIG_DIR`). Without it,
+  the one already used in the repo or, if the repo is new, it suggests the one of your shell. It asks
+  when in doubt.
+- **Open:** click a session to resume it in an editor tab, in this window and with its account.
+  Right-click to open it in the window of its repo (a new one if there is none); if it was already open
+  here, it asks before moving it. The `+` button starts a new session. The tab closes when you exit
+  Claude; if Claude fails, the error stays visible until you press Enter.
+- **Open sessions:** those running in this or another window, with their state. The ones waiting for
+  you go first. Click one to go to it.
+- **Alerts:** when a session opened from here finishes (⭐) or needs you (🔔), you get a notification, a
+  counter on the icon and a mark in the lists and on its tab, until you look at it.
+- **Quota:** the status bar shows the 5-hour window, the week and what you have spent today, and warns
+  you when you get close to the limits.
 
-## Ajustes
+Sessions started by scripts (`sdk-cli`) are hidden; show them from the `…` menu.
 
-`agentMgr.sound`: sonido al terminar o necesitarte. Está desactivado para no duplicar los
-hooks de Claude Code que ya suenen. En Linux usa `pw-play`, `paplay` o `aplay`.
+## Installation
 
-`agentMgr.quota.*`: límites y avisos de la cuota.
+Download the `.vsix` from [Releases](https://github.com/lfern/vs-agent-mgr/releases) and run:
 
-## Cuota
+    code --install-extension vs-agent-mgr-<version>.vsix
 
-Cada 5 minutos se pregunta a Claude Code con `claude -p "/usage"`, que no gasta tokens. Cuenta
-todo el uso de la cuenta, también el de otros terminales. Si no responde, se usan los datos de las
-sesiones abiertas desde aquí y, si son antiguos, se marca con un reloj.
+Or use "Extensions: Install from VSIX…" in VS Code. With WSL or SSH, install it on the remote side,
+where Claude Code is.
 
-Avisa con VS Code en primer plano, o en cuanto vuelves a él:
+It needs:
 
-- **Ventana de 5 h y semana:** al 80% y al 95%.
-- **Ritmo:** si llevas gastada más parte de la semana que la que ha pasado. Una vez al día, y nunca
-  el primer día de la semana.
-- **Hoy:** el presupuesto es lo que quedaba de la semana al empezar el día, repartido entre los
-  días que faltan. Se cuenta desde la última lectura de ayer. Sin ella, desde la primera de hoy, y
-  entonces se indica la hora.
+- VS Code 1.93 or later.
+- [Claude Code](https://claude.com/claude-code), installed and logged in.
+- `bash`. Only tested on Linux and WSL; it does not work on Windows without WSL.
+- Optional: [direnv](https://direnv.net), to choose the account of each repo with its `.envrc`.
 
-## Qué toca y qué no
+## Settings
 
-El historial y los `settings.json` de Claude Code solo se leen. Los avisos y la
-cuota usan hooks y una statusline propios que se pasan con `claude --settings`: solo afectan a las
-sesiones abiertas desde aquí, y tu statusline se sigue ejecutando. Lo que guarda la extensión está
-en su carpeta de almacenamiento de VS Code.
+`agentMgr.sound`: sound when a session finishes or needs you. Off by default, so it does not repeat the
+sound of Claude Code hooks you may already have. On Linux it uses `pw-play`, `paplay` or `aplay`.
 
-## Desarrollo
+`agentMgr.quota.*`: quota limits and warnings.
+
+## Quota
+
+Every 5 minutes it asks Claude Code with `claude -p "/usage"`, which spends no tokens. It counts all the
+use of the account, also from other terminals. If there is no answer, it uses the data of the sessions
+opened from here and, if that is old, marks it with a clock.
+
+It warns you while VS Code is in front, or as soon as you come back to it:
+
+- **5-hour window and week:** at 80% and 95%.
+- **Pace:** if the part of the week's quota you have spent is larger than the part of the week that has
+  passed. Once a day, and never on the first day of the week.
+- **Today:** the budget is what was left of the week at the start of the day, divided by the days left.
+  It counts from yesterday's last reading. Without one, from today's first, and then it shows the time.
+
+## What it touches
+
+Claude Code's history and `settings.json` files are only read. Alerts and quota use the extension's own
+hooks and status line, passed with `claude --settings`: they only affect sessions opened from here, and
+your status line still runs. What the extension saves is in its VS Code storage folder.
+
+## Development
 
     npm install
     npm test
-    npm run package    # crea el .vsix
+    npm run package    # creates the .vsix
 
-Cada agente es un `AgentAdapter` (`src/model.ts`). El formato de Claude Code solo se conoce en
-`src/agents/claude/`.
+Each agent is an `AgentAdapter` (`src/model.ts`). Only `src/agents/claude/` knows Claude Code's format.
+
+To release: update the version in `package.json` and `CHANGELOG.md`, then push a `v<version>` tag.
+
+## License
+
+[MIT](LICENSE). Independent project, not affiliated with Anthropic. Claude is a trademark of Anthropic.

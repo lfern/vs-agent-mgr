@@ -2,7 +2,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { accountsOf, buildRepos, groupRepos, projectOf, resolveFolders } from './catalog';
 import type { CheckoutSessions, Repo, RepoGroup, SessionEntry } from './catalog';
-import type { Checkout } from './git';
+import { resolveCheckout, type Checkout } from './git';
 import type { Account, AgentAdapter, AgentSession } from './model';
 import type { Signals } from './signals';
 import { moveToProject, type State, type Store } from './store';
@@ -25,7 +25,7 @@ export class RepoTree implements vscode.TreeDataProvider<Node>, vscode.TreeDragA
 
   private sessions: AgentSession[] = [];
   private checkouts = new Map<string, Checkout>();
-  private state: State = { pinned: [], projects: [], showAutomated: false };
+  private state: State = { added: [], pinned: [], projects: [], showAutomated: false };
   private loading?: Promise<void>;
   private loaded = false;
   private query = '';
@@ -59,7 +59,11 @@ export class RepoTree implements vscode.TreeDataProvider<Node>, vscode.TreeDragA
 
   /** After a change in pins, projects or options. */
   async reloadState(): Promise<void> {
-    this.state = await this.store.read();
+    const state = await this.store.read();
+    for (const { path: repo } of state.added) {
+      if (!this.checkouts.has(repo)) this.checkouts.set(repo, await resolveCheckout(repo));
+    }
+    this.state = state;
     void vscode.commands.executeCommand('setContext', 'agentMgr.automatedVisible', this.state.showAutomated);
     this.changed.fire();
   }
@@ -82,6 +86,11 @@ export class RepoTree implements vscode.TreeDataProvider<Node>, vscode.TreeDragA
   search(query: string): void {
     this.query = query.trim();
     this.changed.fire();
+  }
+
+  /** Every repo that can be listed, whatever is being searched or shown. */
+  get repos(): Repo[] {
+    return buildRepos(this.sessions, this.checkouts, { ...this.state, account: undefined });
   }
 
   /** Without reading the history again. */
@@ -146,13 +155,13 @@ export class RepoTree implements vscode.TreeDataProvider<Node>, vscode.TreeDragA
       const pinned = this.state.pinned.includes(repo.path);
       const entries = [...repo.main, ...repo.worktrees.flatMap((w) => w.sessions)];
       const open = this.canOpen(repo.path);
-      const item = new vscode.TreeItem(repo.name, closed);
+      const item = new vscode.TreeItem(repo.name, entries.length ? closed : None);
       item.id = `repo:${repo.path}`;
-      item.contextValue = `repo${pinned ? ';pinned' : ';unpinned'}${open ? ';open' : ''}`;
+      item.contextValue = `repo${pinned ? ';pinned' : ';unpinned'}${open ? ';open' : ''}${entries.length ? '' : ';empty'}`;
       item.iconPath = this.alertIcon(entries) ?? new vscode.ThemeIcon('repo');
       const project = pinned ? projectOf(this.state, repo.path)?.name : undefined;
       const accounts = this.accounts.length > 1 && !this.account ? accountsOf(repo).map((a) => a.label) : [];
-      item.description = [accounts.join(' + '), project, ago(repo.updatedAt)].filter(Boolean).join(' · ');
+      item.description = [accounts.join(' + '), project, entries.length ? ago(repo.updatedAt) : open ? 'sin sesiones' : 'la carpeta ya no existe'].filter(Boolean).join(' · ');
       item.tooltip = repo.path;
       return item;
     }

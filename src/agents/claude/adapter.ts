@@ -1,8 +1,9 @@
 import { readdir, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import * as path from 'node:path';
-import type { Account, AgentAdapter, AgentSession, AgentSignal, Usage, UsageReading } from '../../model';
+import type { Account, AgentAdapter, AgentSession, AgentSignal, DetectedAccount, Usage, UsageReading } from '../../model';
 import { quote } from '../../shell';
+import { detectProfile } from './detectProfile';
 import { parseHookEvent, parseStatusLine } from './events';
 import { writeLaunchSettings } from './launchSettings';
 import { queryUsage } from './usage';
@@ -79,6 +80,19 @@ export class ClaudeAdapter implements AgentAdapter {
 
   async listAccounts(): Promise<Account[]> {
     return (await this.findProfiles()).map((profile) => this.account(profile));
+  }
+
+  async detectAccount(folder: string): Promise<DetectedAccount> {
+    const { profile, source } = await detectProfile(folder, this.env);
+    if (source === 'unknown') return { source };
+    const dir = path.resolve(folder, profile ?? path.join(this.home, '.claude'));
+    // The same profile may be known by another path.
+    const real = (p: string) => realpath(p).catch(() => p);
+    const target = await real(dir);
+    for (const known of await this.findProfiles()) {
+      if ((await real(known)) === target) return { account: this.account(known), source };
+    }
+    return { account: this.account(dir), source };
   }
 
   queryUsage(accountId: string): Promise<Usage | undefined> {

@@ -32,6 +32,14 @@ export interface AgentSignal {
   message?: string;
 }
 
+/** The account an agent would use in a folder. */
+export interface DetectedAccount {
+  /** Missing if the source is unknown. */
+  account?: Account;
+  /** Set by the folder itself, by the user's shell, or unknown because something failed. */
+  source: 'folder' | 'default' | 'unknown';
+}
+
 /** Quota use of an account. Times are epoch ms. */
 export interface Usage {
   weekPercent: number;
@@ -66,6 +74,8 @@ export interface AgentAdapter {
   parseUsage(raw: string): UsageReading | undefined;
   /** Every account with history here. */
   listAccounts(): Promise<Account[]>;
+  /** The account the user has set for a folder. It may have no history yet. */
+  detectAccount(folder: string): Promise<DetectedAccount>;
   /** Asks the agent itself, without spending. Nothing if the account has no quota. */
   queryUsage(accountId: string): Promise<Usage | undefined>;
 }

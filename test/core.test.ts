@@ -1,25 +1,25 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { ClaudeAdapter } from '../src/agents/claude/adapter';
 import { launchSettings } from '../src/agents/claude/launchSettings';
-import { buildRepos, groupRepos, resolveFolders } from '../src/catalog';
+import { accountsToOffer, buildRepos, groupRepos, resolveFolders } from '../src/catalog';
 import { resolveCheckout } from '../src/git';
 import type { AgentSession } from '../src/model';
 import { addReading, addUsage, budgetOf, extendToday, takeWarnings, type AccountQuota } from '../src/quota';
 import { parseUsageText } from '../src/agents/claude/usage';
 import { titleSequence } from '../src/tabTitle';
 import { withoutShell } from '../src/shell';
-import { moveToProject, openStore, type State } from '../src/store';
+import { addRepo, moveToProject, openStore, removeRepos, type State } from '../src/store';
 
 let home: string;
 beforeEach(() => (home = realpathSync(mkdtempSync(path.join(tmpdir(), 'agent-sessions-')))));
 afterEach(() => rmSync(home, { recursive: true, force: true }));
 
-const EMPTY: State = { pinned: [], projects: [], showAutomated: false };
+const EMPTY: State = { added: [], pinned: [], projects: [], showAutomated: false };
 
 function transcript(profile: string, id: string, lines: object[], cwd = '/repo'): string {
   const dir = path.join(home, profile, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'));
@@ -291,4 +291,59 @@ test('the terminal ends with the agent and never goes back to a shell', () => {
 test('a tab title cannot carry other terminal commands', () => {
   assert.equal(titleSequence('⭐ a\u0007\u001b]52;c;x\u009cb'), '\u001b]0;⭐ a ]52;c;x b\u0007');
   assert.equal([...titleSequence('x'.repeat(90))].length, 55);
+});
+
+test('lists repos added by hand until they are removed', async () => {
+  const checkouts = await resolveFolders([session({}), session({ cwd: '/other' })]);
+  const state: State = { ...EMPTY, added: [], pinned: ['/new'], projects: [{ id: 'p', name: 'P', repos: ['/new'] }] };
+  addRepo(state, '/new', 5);
+  addRepo(state, '/new', 9);
+  addRepo(state, '/repo', 9);
+  const sessions = [session({ updatedAt: 7 }), session({ cwd: '/other', updatedAt: 3 })];
+  const names = (extra: Partial<State> = {}, query = '') =>
+    buildRepos(sessions, checkouts, { ...state, ...extra }, query).map((r) => [r.name, r.updatedAt, r.main.length]);
+  assert.deepEqual(names(), [['repo', 7, 1], ['new', 5, 0], ['other', 3, 1]]);
+  assert.deepEqual(names({}, 'new'), [['new', 5, 0]]);
+  assert.deepEqual(names({ account: 'claude:/x' }), [['new', 5, 0]], 'a repo of another account is not an empty one');
+  removeRepos(state, ['/new']);
+  assert.deepEqual([state.added.map((a) => a.path), state.pinned, state.projects[0].repos], [['/repo'], [], []]);
+});
+
+test('offers the account of the folder, then the ones used, then the default', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map((id) => ({ id, label: id }));
+  const offer = (...args: Parameters<typeof accountsToOffer>) => accountsToOffer(...args).map((x) => x.id).join('');
+  assert.equal(offer([], [a, b], { account: b, source: 'folder' }), 'b');
+  assert.equal(offer([a], [a, b], { account: b, source: 'folder' }), 'ba');
+  assert.equal(offer([a], [a, b], { account: b, source: 'default' }), 'a');
+  assert.equal(offer([], [a, b], { account: c, source: 'default' }), 'cab');
+  assert.equal(offer([b], [a, b], { source: 'unknown' }), 'ba');
+});
+
+test('detects the account of a folder with the shell of the user and direnv', async () => {
+  const [bin, repo] = [path.join(home, 'bin'), path.join(home, "it's a repo")];
+  for (const dir of [bin, repo]) mkdirSync(dir);
+  transcript('.claude-work', 'a', [user('x')]);
+  const script = (name: string, text: string) => {
+    writeFileSync(path.join(bin, name), `#!/bin/sh\n${text}\n`);
+    chmodSync(path.join(bin, name), 0o755);
+  };
+  const detect = async () => {
+    // The value inherited by the window must be ignored.
+    const env = { PATH: `${bin}:${process.env.PATH}`, HOME: home, SHELL: path.join(bin, 'shell'), CLAUDE_CONFIG_DIR: '/inherited' };
+    const { account, source } = await new ClaudeAdapter('', home, env).detectAccount(repo);
+    return [source, account?.label];
+  };
+  const shell = (setup: string) => script('shell', `echo noise; ${setup}; shift; exec sh -c "$1"`);
+
+  script('direnv', 'shift 2; exec "$@"');
+  shell(':');
+  assert.deepEqual(await detect(), ['default', 'principal']);
+  shell(`export CLAUDE_CONFIG_DIR='${home}/.claude-work/'`);
+  assert.deepEqual(await detect(), ['default', 'work']);
+  script('direnv', `shift 2; [ "$PWD" = "${repo}" ] && export CLAUDE_CONFIG_DIR='${home}/.claude-new'; exec "$@"`);
+  assert.deepEqual(await detect(), ['folder', 'new']);
+  script('direnv', 'echo "error .envrc is blocked" >&2; exit 1');
+  assert.deepEqual(await detect(), ['unknown', undefined]);
+  shell('exit 3');
+  assert.deepEqual(await detect(), ['unknown', undefined]);
 });

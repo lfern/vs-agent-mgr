@@ -1,5 +1,5 @@
 import * as path from 'node:path';
-import type { Account, AgentSession } from './model';
+import type { Account, AgentSession, DetectedAccount } from './model';
 import { resolveCheckout, type Checkout } from './git';
 import type { State } from './store';
 
@@ -20,6 +20,7 @@ export interface SessionEntry {
 export interface Repo {
   path: string;
   name: string;
+  /** Last activity or, without sessions, when it was added. */
   updatedAt: number;
   main: SessionEntry[];
   worktrees: CheckoutSessions[];
@@ -46,15 +47,22 @@ export function buildRepos(
 ): Repo[] {
   const words = normalize(query).split(/\s+/).filter(Boolean);
   const byRepo = new Map<string, Map<string, SessionEntry[]>>();
+  const matches = (repo: string, title = '') => {
+    const text = normalize(`${path.basename(repo)} ${projectOf(state, repo)?.name ?? ''} ${title}`);
+    return words.every((word) => text.includes(word));
+  };
+  /** Repos with sessions, but only of accounts that are not being shown. */
+  const otherAccounts = new Set<string>();
 
   for (const session of [...sessions].sort((a, b) => b.updatedAt - a.updatedAt)) {
     if (session.automated && !state.showAutomated) continue;
-    if (state.account && session.account.id !== state.account) continue;
     const checkout = checkouts.get(session.cwd);
     if (!checkout) continue;
-    const project = projectOf(state, checkout.repo)?.name ?? '';
-    const text = normalize(`${path.basename(checkout.repo)} ${project} ${session.title}`);
-    if (!words.every((word) => text.includes(word))) continue;
+    if (state.account && session.account.id !== state.account) {
+      otherAccounts.add(checkout.repo);
+      continue;
+    }
+    if (!matches(checkout.repo, session.title)) continue;
 
     const folders = getOrAdd(byRepo, checkout.repo, () => new Map<string, SessionEntry[]>());
     getOrAdd(folders, checkout.folder, () => []).push({
@@ -64,8 +72,8 @@ export function buildRepos(
     });
   }
 
-  // Maps keep insertion order, so repos and worktrees are already sorted by last activity.
-  return [...byRepo].map(([repo, folders]) => ({
+  // Maps keep insertion order, so worktrees are already sorted by last activity.
+  const used = [...byRepo].map(([repo, folders]) => ({
     path: repo,
     name: path.basename(repo) || repo,
     updatedAt: Math.max(...[...folders.values()].map((entries) => entries[0].session.updatedAt)),
@@ -74,6 +82,16 @@ export function buildRepos(
       .filter(([folder]) => folder !== repo)
       .map(([folder, entries]) => ({ folder, sessions: entries })),
   }));
+  const unused = state.added
+    .filter(({ path: repo }) => !byRepo.has(repo) && !otherAccounts.has(repo) && matches(repo))
+    .map(({ path: repo, at }): Repo => ({
+      path: repo,
+      name: path.basename(repo) || repo,
+      updatedAt: at,
+      main: [],
+      worktrees: [],
+    }));
+  return [...used, ...unused].sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
 /** Pinned repos first, then the user's projects, then the rest. */
@@ -112,6 +130,17 @@ export function accountsOf(repo: Repo): Account[] {
   const sessions = [...repo.main, ...repo.worktrees.flatMap((w) => w.sessions)].map((e) => e.session);
   sessions.sort((a, b) => b.updatedAt - a.updatedAt);
   return [...new Map(sessions.map((s) => [s.account.id, s.account])).values()];
+}
+
+/**
+ * Accounts to offer for a new session, the best first. With only one there is nothing to ask.
+ * What the folder says wins. The user's default account only counts in a repo without history.
+ */
+export function accountsToOffer(used: Account[], all: Account[], { account, source }: DetectedAccount): Account[] {
+  const unique = (accounts: Account[]) => [...new Map(accounts.map((a) => [a.id, a])).values()];
+  if (!account) return unique([...used, ...all]);
+  if (source === 'folder') return unique([account, ...used]);
+  return used.length ? used : unique([account, ...all]);
 }
 
 export function projectOf(state: State, repo: string) {

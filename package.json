@@ -2,9 +2,18 @@
   "name": "vs-agent-mgr",
   "displayName": "Agent Manager",
   "description": "Todos los repos en los que has usado un agente de código, con sus sesiones, de un vistazo.",
-  "version": "0.2.6",
+  "version": "0.3.0",
   "publisher": "lfern",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lfern/vs-agent-mgr.git"
+  },
+  "bugs": {
+    "url": "https://github.com/lfern/vs-agent-mgr/issues"
+  },
+  "homepage": "https://github.com/lfern/vs-agent-mgr#readme",
   "engines": {
     "vscode": "^1.93.0"
   },
@@ -58,7 +67,7 @@
       },
       {
         "view": "agentMgr.repos",
-        "contents": "No hay sesiones que mostrar."
+        "contents": "No hay sesiones que mostrar.\n[Añadir repo…](command:agentMgr.addRepo)"
       }
     ],
     "commands": [
@@ -94,6 +103,16 @@
         "command": "agentMgr.showAlerts",
         "title": "Ver sesiones que esperan",
         "category": "Agent Manager"
+      },
+      {
+        "command": "agentMgr.addRepo",
+        "title": "Añadir repo…",
+        "category": "Agent Manager",
+        "icon": "$(add)"
+      },
+      {
+        "command": "agentMgr.removeRepo",
+        "title": "Quitar de la lista (no toca el disco)"
       },
       {
         "command": "agentMgr.newProject",
@@ -155,6 +174,11 @@
     "menus": {
       "view/title": [
         {
+          "command": "agentMgr.addRepo",
+          "when": "view == agentMgr.repos",
+          "group": "navigation@-1"
+        },
+        {
           "command": "agentMgr.selectAccount",
           "when": "view == agentMgr.repos",
           "group": "navigation@0"
@@ -191,6 +215,11 @@
         }
       ],
       "view/item/context": [
+        {
+          "command": "agentMgr.removeRepo",
+          "when": "view == agentMgr.repos && viewItem =~ /^repo\\b.*;empty/",
+          "group": "3_remove"
+        },
         {
           "command": "agentMgr.closeOpen",
           "when": "view == agentMgr.open && viewItem == 'open;here'",
@@ -248,6 +277,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "agentMgr.removeRepo",
+          "when": "false"
+        },
         {
           "command": "agentMgr.closeOpen",
           "when": "false"
@@ -341,8 +374,8 @@
   },
   "scripts": {
     "build": "tsc -p .",
-    "test": "npm run build && node --test out/test/",
-    "package": "npm run build && npx --yes @vscode/vsce package --allow-missing-repository --skip-license"
+    "test": "npm run build && node --test out/test/*.test.js",
+    "package": "npm run build && npx --yes @vscode/vsce@4 package"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
