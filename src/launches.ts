@@ -32,9 +32,10 @@ export async function processesOf(pids: (number | undefined)[], ps = 'ps'): Prom
   if (!known.length) return new Map();
   const args = ['-ww', '-o', 'pid=,etime=,args=', '-p', known.join(',')];
   return new Promise((resolve) => {
-    execFile(ps, args, (error, stdout) => {
-      // It ends with 1 when none of them exists. Anything else is a failure, such as not being installed.
-      const works = !error || error.code === 1;
+    execFile(ps, args, (error, stdout, stderr) => {
+      // It ends with 1, in silence, when none of them exists. Anything else is a failure: it is not
+      // installed or, as in Alpine, it does not know these options.
+      const works = !error || (error.code === 1 && !stderr.trim());
       resolve(works ? parseProcesses(stdout) : existing(known));
     });
   });

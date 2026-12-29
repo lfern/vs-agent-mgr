@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import * as path from 'node:path';
 import { test } from 'node:test';
 import { isNewShell, isRunning, lostSessions, parseProcesses, processesOf, type Launch } from '../src/launches';
 
@@ -35,6 +38,17 @@ test('without ps, a process that exists may be the session, and is never a new s
   assert.equal(isRunning(launch('a', process.pid), processes), true);
   assert.equal(isRunning(launch('b', gone.pid!), processes), false);
   assert.equal(isNewShell(processes.get(process.pid), 1e9), false);
+});
+
+test('a ps that does not know our options, as in Alpine, is not an answer', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'ps-'));
+  try {
+    const ps = path.join(dir, 'ps');
+    writeFileSync(ps, '#!/bin/sh\necho "ps: unrecognized option: p" >&2\nexit 1\n', { mode: 0o755 });
+    assert.equal(isRunning(launch('a', process.pid), await processesOf([process.pid], ps)), true);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
 });
 
 test('a process with a reused number is not the session', () => {
