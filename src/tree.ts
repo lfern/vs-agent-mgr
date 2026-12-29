@@ -6,7 +6,7 @@ import { resolveCheckout, type Checkout } from './git';
 import { locale, t } from './l10n';
 import type { Account, AgentAdapter, AgentSession } from './model';
 import type { Signals } from './signals';
-import { moveToProject, type State, type Store } from './store';
+import { moveToProject, pin, type State, type Store } from './store';
 import { ago } from './time';
 
 export type Node =
@@ -56,6 +56,12 @@ export class RepoTree implements vscode.TreeDataProvider<Node>, vscode.TreeDragA
         void vscode.window.showErrorMessage(t('Could not read the history of {0}: {1}', this.adapters[i].label, String(r.reason)));
       }
     });
+  }
+
+  /** Changes the user's choices and shows the result. */
+  async change(update: (state: State) => void): Promise<void> {
+    await this.store.update(update);
+    await this.reloadState();
   }
 
   /** After a change in pins, projects or options. */
@@ -223,8 +229,7 @@ export class RepoTree implements vscode.TreeDataProvider<Node>, vscode.TreeDragA
     let project: string | undefined;
     if (target.kind === 'group') {
       if (target.group.kind === 'pinned') {
-        await this.store.update((s) => void (s.pinned = [...new Set([...s.pinned, ...repos])]));
-        return this.reloadState();
+        return this.change((s) => pin(s, repos));
       }
       project = target.group.kind === 'project' ? target.group.id : undefined;
     } else if (target.kind === 'repo') {
@@ -232,8 +237,7 @@ export class RepoTree implements vscode.TreeDataProvider<Node>, vscode.TreeDragA
     } else {
       return;
     }
-    await this.store.update((s) => moveToProject(s, repos, project));
-    await this.reloadState();
+    await this.change((s) => moveToProject(s, repos, project));
   }
 }
 

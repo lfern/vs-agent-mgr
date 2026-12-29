@@ -138,10 +138,25 @@ export function accountsOf(repo: Repo): Account[] {
  * What the folder says wins. The user's default account only counts in a repo without history.
  */
 export function accountsToOffer(used: Account[], all: Account[], { account, source }: DetectedAccount): Account[] {
-  const unique = (accounts: Account[]) => [...new Map(accounts.map((a) => [a.id, a])).values()];
-  if (!account) return unique([...used, ...all]);
-  if (source === 'folder') return unique([account, ...used]);
-  return used.length ? used : unique([account, ...all]);
+  if (!account) return uniqueAccounts([...used, ...all]);
+  if (source === 'folder') return uniqueAccounts([account, ...used]);
+  return used.length ? used : uniqueAccounts([account, ...all]);
+}
+
+/** Every account, for a repo that is not in the list yet. The best first. */
+export function choicesForNewRepo(all: Account[], detected: DetectedAccount): Account[] {
+  return uniqueAccounts([...accountsToOffer([], all, detected), ...all]);
+}
+
+function uniqueAccounts(accounts: Account[]): Account[] {
+  return [...new Map(accounts.map((a) => [a.id, a])).values()];
+}
+
+/** The folder that has most of the repos. */
+export function usualParent(repos: string[]): string | undefined {
+  const count = new Map<string, number>();
+  for (const parent of repos.map((r) => path.dirname(r))) count.set(parent, (count.get(parent) ?? 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
 export function projectOf(state: State, repo: string) {

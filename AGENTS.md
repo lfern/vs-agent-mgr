@@ -19,6 +19,8 @@ One test: `npm run build && node --test --test-name-pattern='part of the name' o
 - `src/model.ts`: the common model. The rest of the extension only knows these types.
 - `src/agents/<agent>/`: everything about one agent, behind `AgentAdapter`. Its file formats, commands
   and folders are never mentioned elsewhere. Only `extension.ts` loads it.
+- `extension.ts` only creates the parts and connects them. Commands go in `sessionCommands.ts`,
+  `listCommands.ts` or a module of their own.
 - Logic modules (`catalog`, `quota`, `store`, `git`…) do not import `vscode`, so tests run without an
   editor. Only the files in `VSCODE_FILES` (`eslint.config.mjs`) may. Before adding one to that list,
   move its decisions to a logic module.
@@ -69,8 +71,6 @@ Logic and bug fixes follow TDD:
 
 ## Known debt: do not imitate
 
-- `extension.ts` does almost everything inside `activate`. Do not make it grow: put new commands in
-  their own module.
 - The files that use VS Code have no tests.
-- All tests are in `test/core.test.ts`. Put new ones in `test/<module>.test.ts`.
+- `test/core.test.ts` mixes the tests of many modules. Put new ones in `test/<module>.test.ts`.
 - Some lines are too long. Aim for 120 characters.

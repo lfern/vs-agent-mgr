@@ -2,7 +2,9 @@ import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 /** The only files that may use VS Code. The rest is plain logic that tests can run on its own. */
-const VSCODE_FILES = ['extension', 'launcher', 'openSessions', 'openShell', 'quotaMonitor', 'signals', 'tree'].map((f) => `src/${f}.ts`);
+const VSCODE_FILES = [
+  'alerts', 'extension', 'launcher', 'listCommands', 'openSessions', 'openShell', 'quotaMonitor', 'sessionCommands', 'signals', 'tree',
+].map((f) => `src/${f}.ts`);
 
 const noVscode = { name: 'vscode', message: 'Keep logic free of VS Code. See AGENTS.md.' };
 const noAgentInternals = {

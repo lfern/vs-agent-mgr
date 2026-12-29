@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 
@@ -61,6 +62,29 @@ export function openStore(file: string): Store {
 export function moveToProject(state: State, repos: string[], projectId: string | undefined): void {
   for (const project of state.projects) project.repos = project.repos.filter((r) => !repos.includes(r));
   state.projects.find((p) => p.id === projectId)?.repos.push(...repos);
+}
+
+export function pin(state: State, repos: string[]): void {
+  state.pinned = [...new Set([...state.pinned, ...repos])];
+}
+
+export function unpin(state: State, repos: string[]): void {
+  state.pinned = state.pinned.filter((r) => !repos.includes(r));
+}
+
+export function createProject(state: State, name: string, repos: string[] = []): void {
+  const id = randomUUID();
+  state.projects.push({ id, name: name.trim(), repos: [] });
+  moveToProject(state, repos, id);
+}
+
+export function renameProject(state: State, id: string, name: string): void {
+  const project = state.projects.find((p) => p.id === id);
+  if (project) project.name = name.trim();
+}
+
+export function deleteProject(state: State, id: string): void {
+  state.projects = state.projects.filter((p) => p.id !== id);
 }
 
 export function addRepo(state: State, repo: string, at = Date.now()): void {
