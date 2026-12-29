@@ -6,7 +6,7 @@ import { after, afterEach, before, beforeEach, test } from 'node:test';
 import { chromium, type Browser } from 'playwright-core';
 import { DemoHome } from './demoHome';
 import { until } from './until';
-import { installVscode, VscodeServer } from './vscodeServer';
+import { installVscode, TRANSLATIONS_URL, translationsFor, VscodeServer } from './vscodeServer';
 import { VscodeWindow } from './vscodeWindow';
 
 const SCREENSHOT = path.resolve(__dirname, '../../../.vscode-test/failure.png');
@@ -40,6 +40,8 @@ async function openVscode(language: string): Promise<VscodeWindow> {
   const context = await browser.newContext({ viewport: { width: 1360, height: 800 }, locale: language });
   context.setDefaultTimeout(20_000);
   await context.addCookies([{ name: 'vscode.nls.locale', value: language, url: server.address }]);
+  await context.route(TRANSLATIONS_URL, (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: translationsFor(language) }));
   const opened = new VscodeWindow(await context.newPage());
   await opened.open(server.url(home.firstRepo));
   return opened;
@@ -107,7 +109,7 @@ test('a session can be opened in the window of its repo', async () => {
   await other.expectOpen(1);
   await window.expectOpen(0, 1);
   assert.match(await window.openSession('Retry failed').innerText(), /another window/);
-  assert.equal(home.started, 1);
+  await until('the agent starts', () => home.started === 1);
 });
 
 test('an open session can be moved to the window of its repo', async () => {
@@ -118,13 +120,13 @@ test('an open session can be moved to the window of its repo', async () => {
   });
   await other.expectOpen(1, 1);
   await window.expectOpen(1, 1);
-  assert.equal(home.started, 3);
+  await until('the agent starts again', () => home.started === 3);
 });
 
 test('the interface is in Spanish when VS Code is', async () => {
   await window.page.context().close();
   window = await openVscode('es');
-  assert.match(await window.sidebar(), /No hay sesiones abiertas/);
+  await until('the side bar is in Spanish', async () => (await window.sidebar()).includes('No hay sesiones abiertas'));
 
   await window.expand('payments-api');
   await window.session('Retry failed').click();

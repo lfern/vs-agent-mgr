@@ -44,7 +44,13 @@ export class VscodeWindow {
   /** Chooses in the menu of a session. */
   async choose(title: string, option: string): Promise<void> {
     await this.session(title).click({ button: 'right' });
-    await this.page.locator('.monaco-menu .action-item', { hasText: option }).first().click();
+    const item = this.page.locator('.monaco-menu .action-item', { hasText: option }).first();
+    await item.waitFor();
+    // VS Code ignores the clicks in a menu that has just opened.
+    await until(`the menu closes after choosing "${option}"`, async () => {
+      if (await item.isVisible()) await item.click({ timeout: 1000 });
+      return !(await item.isVisible());
+    });
   }
 
   /** The window that opens after doing something in this one. */
