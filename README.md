@@ -75,10 +75,10 @@ your status line still runs. What the extension saves is in its VS Code storage 
 ## Development
 
     npm install
-    npm test
+    npm run check      # lint and tests
     npm run package    # creates the .vsix
 
-Each agent is an `AgentAdapter` (`src/model.ts`). Only `src/agents/claude/` knows Claude Code's format.
+The rules for the code are in [AGENTS.md](AGENTS.md), for people and for coding agents.
 
 To release: update the version in `package.json` and `CHANGELOG.md`, then push a `v<version>` tag.
 

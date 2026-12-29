@@ -275,7 +275,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     selectAccount: async () => {
       if (!tree.accounts.length) await tree.refresh();
       const all = { label: 'Todas', id: undefined };
-      const items = [all, ...tree.accounts.map((a) => ({ label: a.label, id: a.id as string | undefined }))].map((i) => ({
+      const items = [all, ...tree.accounts.map((a) => ({ label: a.label, id: a.id }))].map((i) => ({
         ...i,
         description: i.id === tree.account?.id ? 'actual' : undefined,
       }));
@@ -311,7 +311,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const create = { label: '$(new-folder) Nuevo proyecto…', id: 'new' };
       const none = { label: '$(close) Sin proyecto', id: undefined };
       const choice = await vscode.window.showQuickPick(
-        [...projects.map((p) => ({ label: p.name, id: p.id as string | undefined })), create, none],
+        [...projects.map((p) => ({ label: p.name, id: p.id })), create, none],
         { title: 'Mover a proyecto' },
       );
       if (!choice) return;

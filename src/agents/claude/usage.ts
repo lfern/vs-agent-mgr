@@ -20,11 +20,11 @@ export async function queryUsage(profile: string | undefined, cwd: string): Prom
   args.push('--settings', '{"disableAllHooks":true}');
   const output = await new Promise<string>((resolve, reject) => {
     const child = execFile('claude', args, { cwd, env, timeout: 30_000 }, (error, stdout) =>
-      error ? reject(error) : resolve(stdout),
+      error ? reject(new Error(error.message, { cause: error })) : resolve(stdout),
     );
     child.stdin?.end();
   });
-  const answer = JSON.parse(output);
+  const answer = JSON.parse(output) as { local_command?: unknown; result?: unknown };
   // An old version could take it for a question to the model, which does spend.
   if (answer.local_command !== 'usage') throw new UnsupportedError('Esta versión de Claude Code no responde a /usage.');
   return parseUsageText(String(answer.result), Date.now());

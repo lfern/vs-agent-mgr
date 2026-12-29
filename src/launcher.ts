@@ -248,7 +248,7 @@ export class Launcher implements vscode.Disposable {
     for (const { file, raw } of await this.requests.read()) {
       let request: RunRequest | ShowRequest;
       try {
-        request = JSON.parse(raw);
+        request = JSON.parse(raw) as RunRequest | ShowRequest;
       } catch {
         continue;
       }

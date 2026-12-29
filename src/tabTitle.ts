@@ -4,6 +4,7 @@ import { open } from 'node:fs/promises';
 
 /** The escape sequence that names a terminal. The text comes from outside: no control characters. */
 export function titleSequence(text: string): string {
+  // eslint-disable-next-line no-control-regex -- removing them is the point
   const clean = text.replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ');
   return `\u001b]0;${clean.length > 50 ? `${clean.slice(0, 49)}…` : clean}\u0007`;
 }

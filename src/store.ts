@@ -35,7 +35,7 @@ export class JsonFile<T extends object> {
       return this.defaults();
     }
     // A damaged file throws here, so an update can never replace it with an empty one.
-    return { ...this.defaults(), ...JSON.parse(raw) };
+    return { ...this.defaults(), ...(JSON.parse(raw) as Partial<T>) };
   }
 
   /** Reads the latest data, changes it and saves it if it is different. */

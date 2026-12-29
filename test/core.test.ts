@@ -89,7 +89,10 @@ test('the launch settings save events and usage, and keep the status line of the
   const adapter = new ClaudeAdapter('', home, {});
   const [signal, usage] = [path.join(home, 'with space.json'), path.join(home, 'usage.json')];
   const env = { ...process.env, AGENT_MGR_SIGNAL: signal, AGENT_MGR_USAGE: usage };
-  const settings = launchSettings({ type: 'command', command: 'read x; echo "mine: ${#x}" # comment', padding: 2 }) as any;
+  const settings = launchSettings({ type: 'command', command: 'read x; echo "mine: ${#x}" # comment', padding: 2 }) as {
+    hooks: { Stop: { hooks: { command: string }[] }[] };
+    statusLine: { command: string; padding: number };
+  };
 
   const event = { hook_event_name: 'Stop', session_id: 's1', cwd: '/repo' };
   execFileSync('sh', ['-c', settings.hooks.Stop[0].hooks[0].command], { input: JSON.stringify(event), env });

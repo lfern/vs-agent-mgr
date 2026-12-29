@@ -76,11 +76,10 @@ en su carpeta de almacenamiento de VS Code.
 ## Desarrollo
 
     npm install
-    npm test
+    npm run check      # lint y tests
     npm run package    # crea el .vsix
 
-Cada agente es un `AgentAdapter` (`src/model.ts`). El formato de Claude Code solo se conoce en
-`src/agents/claude/`.
+Las reglas del código están en [AGENTS.md](AGENTS.md), para personas y para agentes.
 
 ## Licencia
 

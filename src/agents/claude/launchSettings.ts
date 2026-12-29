@@ -52,7 +52,7 @@ async function findStatusLine(profile: string, cwd: string): Promise<Json | unde
     path.join(profile, 'settings.json'),
   ]) {
     try {
-      const { statusLine } = JSON.parse(await readFile(file, 'utf8'));
+      const { statusLine } = JSON.parse(await readFile(file, 'utf8')) as { statusLine?: Json };
       if (statusLine) return statusLine;
     } catch {
       // Missing or damaged: try the next one.
