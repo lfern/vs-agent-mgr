@@ -57,6 +57,38 @@ test('the source and the default texts are in English', () => {
   assert.deepEqual(texts.filter((text) => /[áéíóúñ¿¡]|\b(sesión|sesiones|cuenta|repos? de|hace|hoy|ayer|ahora|Fijad|Abrir|Mover|Nuev[oa])\b/i.test(text)), []);
 });
 
+const SHOWN = new Set(['message', 'title', 'text', 'label', 'description', 'detail', 'tooltip', 'placeHolder', 'openLabel']);
+
+/** Words given to VS Code to be shown without going through `t()`. */
+function readUntranslated(): string[] {
+  const found: string[] = [];
+  const collect = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) || ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken) return;
+    if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node)) {
+      if (/[a-z]{3}/i.test(node.text.replace(/\$\([\w~-]+\)/g, ''))) found.push(node.text);
+    }
+    ts.forEachChild(node, collect);
+  };
+  for (const name of readdirSync(path.join(ROOT, 'src'))) {
+    if (!name.endsWith('.ts')) continue;
+    const source = ts.createSourceFile(name, readFileSync(path.join(ROOT, 'src', name), 'utf8'), ts.ScriptTarget.Latest, true);
+    const visit = (node: ts.Node): void => {
+      if (ts.isPropertyAssignment(node) && SHOWN.has(node.name.getText())) collect(node.initializer);
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+        if (ts.isPropertyAccessExpression(node.left) && SHOWN.has(node.left.name.text)) collect(node.right);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return found;
+}
+
+test('nothing is shown without being translatable', () => {
+  // The name of the git feature, the same in every language.
+  assert.deepEqual(readUntranslated().filter((text) => text !== 'worktree'), []);
+});
+
 test('translates with the language in use, and falls back to English', () => {
   assert.equal(t('{0} days ago', 3), '3 days ago');
   assert.equal(ago(0, 3 * 86_400_000), '3 days ago');

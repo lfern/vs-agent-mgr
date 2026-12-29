@@ -230,7 +230,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   const search = (query: string) => {
     tree.search(query);
-    view.message = query.trim() ? `Buscando: ${query.trim()}` : undefined;
+    view.message = query.trim() ? t('Searching: {0}', query.trim()) : undefined;
     void vscode.commands.executeCommand('setContext', 'agentMgr.filtering', !!query.trim());
   };
 

@@ -2,6 +2,11 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+- The search message was always in Spanish.
+
 ## [0.4.0] - 2026-12-29
 
 ### Added
