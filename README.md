@@ -71,6 +71,20 @@ It warns you while VS Code is in front, or as soon as you come back to it:
 - **Today:** the budget is what was left of the week at the start of the day, divided by the days left.
   It counts from yesterday's last reading. Without one, from today's first, and then it shows the time.
 
+## Several sessions in one window
+
+If you have the Claude Code extension, a session may show this when you open another one:
+
+> Visual Studio Code switched to another Claude Code session · /ide to switch back
+
+It is not an error, and the session keeps working. Claude Code's extension connects each window to one
+session, the newest. The others do not see the text you select or the file you have open, and show their
+changes in the terminal instead of in the editor.
+
+- To connect a session again, type `/ide` in it.
+- To have several connected at once, open each repo in its own window: right-click the session.
+- Without the connection, you can still name a file and its lines: `@src/app.ts#L10-20`.
+
 ## What it touches
 
 Claude Code's history and `settings.json` files are only read. Alerts and quota use the extension's own

@@ -71,6 +71,20 @@ Avisa con VS Code en primer plano, o en cuanto vuelves a él:
   días que faltan. Se cuenta desde la última lectura de ayer. Sin ella, desde la primera de hoy, y
   entonces se indica la hora.
 
+## Varias sesiones en una ventana
+
+Si tienes la extensión de Claude Code, una sesión puede mostrar esto cuando abres otra:
+
+> Visual Studio Code switched to another Claude Code session · /ide to switch back
+
+No es un error, y la sesión sigue funcionando. La extensión de Claude Code conecta cada ventana con una
+sola sesión, la más reciente. Las demás no ven el texto que seleccionas ni el fichero que tienes abierto,
+y muestran sus cambios en la terminal en vez de en el editor.
+
+- Para volver a conectar una sesión, escribe `/ide` en ella.
+- Para tener varias conectadas a la vez, abre cada repo en su ventana: clic derecho en la sesión.
+- Sin la conexión, también puedes indicar un fichero y sus líneas: `@src/app.ts#L10-20`.
+
 ## Qué toca y qué no
 
 El historial y los `settings.json` de Claude Code solo se leen. Los avisos y la
