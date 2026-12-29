@@ -6,6 +6,8 @@ VS Code extension that shows every repo where you have used Claude Code, with it
 no paths to configure: they are read from the local history. It is in English and Spanish, following the
 language of VS Code.
 
+![Open sessions with their state, the list of repos and an agent running in an editor tab](docs/screenshot.png)
+
 - **List:** recent repos first, with worktrees inside their main repo.
 - **Add a repo:** the `+` in the header opens the folder picker, to start in a repo where you have not
   used Claude yet, or just to add it to the list. Right-click to remove it, while it has no sessions.

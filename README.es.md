@@ -6,6 +6,8 @@ Extensión de VS Code que muestra todos los repos en los que has usado Claude Co
 sesiones. No hay que configurar rutas: se leen del historial local. Está en
 inglés y en español, según el idioma de VS Code.
 
+![Sesiones abiertas con su estado, la lista de repos y un agente en una pestaña del editor](docs/screenshot.png)
+
 - **Lista:** repos recientes arriba, con los worktrees dentro de su repo principal.
 - **Añadir repo:** el `+` de la cabecera abre el selector de carpetas, para empezar en un repo donde
   aún no has usado Claude o solo añadirlo a la lista. Con clic derecho se quita, mientras no tenga sesiones.

@@ -4,6 +4,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Screenshot in the README.
+
 ### Fixed
 - The search message was always in Spanish.
 
