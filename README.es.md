@@ -1,4 +1,4 @@
-# Agent Manager
+# Agent Session Manager
 
 [English](README.md)
 

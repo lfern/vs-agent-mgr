@@ -11,6 +11,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - La cuenta de cada repo se detecta con direnv (`CLAUDE_CONFIG_DIR` en su `.envrc`) y con tu shell.
 
 ### Cambiado
+- La extensión se llama ahora "Agent Session Manager" (antes "Agent Manager") y tiene icono nuevo.
 - Una sesión nueva usa la cuenta que indique el `.envrc` del repo. Antes solo contaba el historial.
 
 ## [0.2.6] - 2026-12-28

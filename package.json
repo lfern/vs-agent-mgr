@@ -1,7 +1,7 @@
 {
   "name": "vs-agent-mgr",
-  "displayName": "Agent Manager",
-  "description": "Todos los repos en los que has usado un agente de código, con sus sesiones, de un vistazo.",
+  "displayName": "Agent Session Manager",
+  "description": "All your Claude Code sessions, grouped by repo and worktree: resume them, start new ones, get alerts and watch your quota. Interface in Spanish.",
   "version": "0.3.0",
   "publisher": "lfern",
   "private": true,
@@ -20,9 +20,30 @@
   "categories": [
     "Other"
   ],
+  "keywords": [
+    "claude",
+    "claude code",
+    "anthropic",
+    "ai",
+    "ai agent",
+    "coding agent",
+    "sessions",
+    "history",
+    "resume",
+    "worktree",
+    "git",
+    "terminal",
+    "quota",
+    "usage",
+    "notifications",
+    "multi-repo",
+    "direnv"
+  ],
+  "pricing": "Free",
   "extensionKind": [
     "workspace"
   ],
+  "icon": "media/icon.png",
   "main": "./out/src/extension.js",
   "activationEvents": [
     "onStartupFinished"
@@ -39,7 +60,7 @@
       "activitybar": [
         {
           "id": "agentMgr",
-          "title": "Agent Manager",
+          "title": "Agent Session Manager",
           "icon": "media/icon.svg"
         }
       ]
@@ -74,40 +95,40 @@
       {
         "command": "agentMgr.search",
         "title": "Buscar",
-        "category": "Agent Manager",
+        "category": "Agent Session Manager",
         "icon": "$(search)"
       },
       {
         "command": "agentMgr.clearSearch",
         "title": "Quitar búsqueda",
-        "category": "Agent Manager",
+        "category": "Agent Session Manager",
         "icon": "$(clear-all)"
       },
       {
         "command": "agentMgr.refresh",
         "title": "Actualizar",
-        "category": "Agent Manager",
+        "category": "Agent Session Manager",
         "icon": "$(refresh)"
       },
       {
         "command": "agentMgr.showAutomated",
         "title": "Mostrar sesiones automáticas",
-        "category": "Agent Manager"
+        "category": "Agent Session Manager"
       },
       {
         "command": "agentMgr.hideAutomated",
         "title": "Ocultar sesiones automáticas",
-        "category": "Agent Manager"
+        "category": "Agent Session Manager"
       },
       {
         "command": "agentMgr.showAlerts",
         "title": "Ver sesiones que esperan",
-        "category": "Agent Manager"
+        "category": "Agent Session Manager"
       },
       {
         "command": "agentMgr.addRepo",
         "title": "Añadir repo…",
-        "category": "Agent Manager",
+        "category": "Agent Session Manager",
         "icon": "$(add)"
       },
       {
@@ -117,7 +138,7 @@
       {
         "command": "agentMgr.newProject",
         "title": "Nuevo proyecto…",
-        "category": "Agent Manager",
+        "category": "Agent Session Manager",
         "icon": "$(new-folder)"
       },
       {
@@ -154,7 +175,7 @@
       {
         "command": "agentMgr.selectAccount",
         "title": "Elegir cuenta…",
-        "category": "Agent Manager",
+        "category": "Agent Session Manager",
         "icon": "$(account)"
       },
       {
@@ -336,7 +357,7 @@
       ]
     },
     "configuration": {
-      "title": "Agent Manager",
+      "title": "Agent Session Manager",
       "properties": {
         "agentMgr.sound": {
           "type": "boolean",
