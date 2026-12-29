@@ -191,6 +191,11 @@
         "command": "agentMgr.closeOpen",
         "title": "%command.closeOpen%",
         "icon": "$(close)"
+      },
+      {
+        "command": "agentMgr.openShell",
+        "title": "%command.openShell%",
+        "icon": "$(terminal)"
       }
     ],
     "menus": {
@@ -245,7 +250,7 @@
         {
           "command": "agentMgr.closeOpen",
           "when": "view == agentMgr.open && viewItem == 'open;here'",
-          "group": "inline"
+          "group": "inline@2"
         },
         {
           "command": "agentMgr.newSession",
@@ -296,6 +301,21 @@
           "command": "agentMgr.newSessionInWindow",
           "when": "view == agentMgr.repos && viewItem =~ /^(repo|worktree)\\b.*;open/",
           "group": "1_open@2"
+        },
+        {
+          "command": "agentMgr.openShell",
+          "when": "view == agentMgr.open",
+          "group": "inline@1"
+        },
+        {
+          "command": "agentMgr.openShell",
+          "when": "view == agentMgr.open",
+          "group": "1_open"
+        },
+        {
+          "command": "agentMgr.openShell",
+          "when": "view == agentMgr.repos && viewItem =~ /^(repo|worktree|session)\\b.*;open/",
+          "group": "1_open@3"
         }
       ],
       "commandPalette": [
@@ -353,6 +373,10 @@
         },
         {
           "command": "agentMgr.newSessionInWindow",
+          "when": "false"
+        },
+        {
+          "command": "agentMgr.openShell",
           "when": "false"
         }
       ]

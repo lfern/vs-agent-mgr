@@ -22,6 +22,8 @@ inglés y en español, según el idioma de VS Code.
   Al salir de Claude se cierra la pestaña; si falla, el error queda a la vista hasta pulsar Intro.
 - **Sesiones abiertas:** las que están en marcha, en esta ventana o en otra, con su estado. Las que
   esperan van primero. Un clic lleva a ellas.
+- **Terminal:** abre una terminal normal donde trabaja un agente, con el botón de una sesión abierta o con
+  clic derecho en una sesión, worktree o repo.
 - **Avisos:** cuando una sesión abierta desde aquí termina (⭐) o te necesita (🔔), aparece un aviso,
   un contador en el icono y una marca en las listas y en su pestaña, hasta que la miras.
 - **Cuota:** la barra de estado muestra la ventana de 5 h, la semana y lo gastado hoy, y avisa

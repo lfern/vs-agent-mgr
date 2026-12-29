@@ -8,6 +8,7 @@ import { resolveCheckout } from './git';
 import { t, useLanguage } from './l10n';
 import type { Account, AgentAdapter, AgentSession, DetectedAccount } from './model';
 import { OpenSessionsView } from './openSessions';
+import { openShell } from './openShell';
 import { QuotaMonitor } from './quotaMonitor';
 import { Signals, type Alert } from './signals';
 import { playSound } from './sound';
@@ -362,6 +363,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       await signals.clear(signals.alerts.map((a) => a.file).filter((file) => file === signalFile));
     }),
     vscode.commands.registerCommand('agentMgr.closeOpen', ({ signalFile }: OpenSession) => launcher.close(signalFile)),
+    vscode.commands.registerCommand('agentMgr.openShell', (target: OpenSession | Node) => openShell(target, launcher)),
     signals.onDidChange(showAlertCount),
     signals.onDidChange(markTabs),
     tree.onDidChangeTreeData(showAccount),

@@ -29,5 +29,6 @@
   "setting.quota.warn": "First warning: part of today's budget already spent.",
   "setting.quota.limit": "Second warning.",
   "setting.quota.excess": "Above this part, the bar turns red and the warning repeats.",
-  "setting.quota.repeatMinutes": "Minutes between warnings above `excess`."
+  "setting.quota.repeatMinutes": "Minutes between warnings above `excess`.",
+  "command.openShell": "Open a terminal here"
 }

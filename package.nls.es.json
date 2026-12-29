@@ -29,5 +29,6 @@
   "setting.quota.warn": "Primer aviso: parte del presupuesto de hoy ya gastada.",
   "setting.quota.limit": "Segundo aviso.",
   "setting.quota.excess": "Por encima de esta parte, la barra se pone roja y el aviso se repite.",
-  "setting.quota.repeatMinutes": "Cada cuántos minutos se repite el aviso por encima de `excess`."
+  "setting.quota.repeatMinutes": "Cada cuántos minutos se repite el aviso por encima de `excess`.",
+  "command.openShell": "Abrir una terminal aquí"
 }

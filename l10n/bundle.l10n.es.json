@@ -91,5 +91,6 @@
   "you have used {0} of the week. It resets on {1}.": "llevas el {0} de la semana. Se reinicia el {1}.",
   "you are going too fast: you have used {0} and {1} of the week has passed.": "vas demasiado rápido: llevas el {0} y ha pasado el {1} de la semana.",
   "you have used {0} of today's budget ({1}).": "hoy llevas el {0} del presupuesto del día ({1}).",
-  "{0} since {1}": "{0} desde las {1}"
+  "{0} since {1}": "{0} desde las {1}",
+  "The folder no longer exists.": "La carpeta ya no existe."
 }

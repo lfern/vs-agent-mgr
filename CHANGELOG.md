@@ -6,6 +6,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - The interface is now in English, and in Spanish if VS Code is in Spanish. Before, it was only in Spanish.
+- Open a terminal where an agent is working, even if it has moved to a worktree, or in the folder of any
+  repo, worktree or session.
 
 ### Changed
 - Dates and times follow the language of VS Code.

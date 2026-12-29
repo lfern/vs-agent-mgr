@@ -44,6 +44,8 @@ interface Launch {
   sessionId?: string;
   title?: string;
   cwd?: string;
+  /** Where the agent was at its last event: it can move to a worktree or another folder. */
+  agentFolder?: string;
 }
 
 /** A session running now. */
@@ -52,6 +54,7 @@ export interface OpenSession {
   sessionId?: string;
   title?: string;
   cwd?: string;
+  agentFolder?: string;
   /** In this window. */
   here: boolean;
 }
@@ -145,7 +148,8 @@ export class Launcher implements vscode.Disposable {
   /** Every session running, in this window or in another. */
   async sessions(): Promise<OpenSession[]> {
     const others = (await this.readLaunches()).filter((l) => isAlive(l.pid) && !this.owns(l.signalFile));
-    const pick = ({ signalFile, sessionId, title, cwd }: Launch, here: boolean) => ({ signalFile, sessionId, title, cwd, here });
+    const pick = ({ signalFile, sessionId, title, cwd, agentFolder }: Launch, here: boolean) =>
+      ({ signalFile, sessionId, title, cwd, agentFolder, here });
     return [...this.open.map((o) => pick(o, true)), ...others.map((l) => pick(l, false))];
   }
 
@@ -189,11 +193,12 @@ export class Launcher implements vscode.Disposable {
     return !!own && tab?.input instanceof vscode.TabInputTerminal && vscode.window.activeTerminal === own.terminal;
   }
 
-  /** A new session only gets its id once it runs. */
+  /** A new session only gets its id once it runs, and its folder may change. */
   learnSession(signalFile: string, signal: AgentSignal): void {
     const own = this.open.find((o) => o.signalFile === signalFile);
-    if (!own || own.sessionId === signal.sessionId) return;
+    if (!own || (own.sessionId === signal.sessionId && own.agentFolder === signal.cwd)) return;
     own.sessionId = signal.sessionId;
+    own.agentFolder = signal.cwd;
     void this.save(own);
   }
 
@@ -292,8 +297,8 @@ export class Launcher implements vscode.Disposable {
     await this.save(own);
   }
 
-  private async save({ window, command, signalFile, sessionId, pid, title, cwd }: OpenTerminal): Promise<void> {
-    const launch: Launch = { window, command, signalFile, sessionId, pid, title, cwd };
+  private async save({ window, command, signalFile, sessionId, pid, title, cwd, agentFolder }: OpenTerminal): Promise<void> {
+    const launch: Launch = { window, command, signalFile, sessionId, pid, title, cwd, agentFolder };
     await writeJson(this.launchFile(signalFile), launch);
   }
 
