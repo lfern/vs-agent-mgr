@@ -1,5 +1,4 @@
 import { spawn } from 'node:child_process';
-import { quote } from '../../shell';
 
 const TIMEOUT = 10_000;
 
@@ -10,43 +9,75 @@ export interface DetectedProfile {
   source: 'folder' | 'default' | 'unknown';
 }
 
-/**
- * Which profile Claude would use in a folder. The user's shell knows the default one. direnv is
- * asked apart because its hook only runs when a prompt is shown. It never loads an `.envrc`
- * that the user has not allowed.
- */
-export async function detectProfile(folder: string, env: NodeJS.ProcessEnv): Promise<DetectedProfile> {
-  const print = (name: string) => `printf "@@${name}=%s@@" "$CLAUDE_CONFIG_DIR"`;
-  const script = [
-    `cd ${quote(folder)} || exit 1`,
-    print('default'),
-    'command -v direnv >/dev/null || exit 0',
-    'unset CLAUDE_CONFIG_DIR',
-    `direnv exec . sh -c ${quote(print('folder'))} || printf "@@failed=@@"`,
-  ].join('\n');
+type Env = NodeJS.ProcessEnv;
 
-  const output = await runInUserShell(`exec sh -c ${quote(script)}`, env).catch(() => '');
-  const read = (name: string) => new RegExp(`@@${name}=([^@]*(?:@[^@]+)*)@@`).exec(output)?.[1];
+/** Finds out which profile Claude would use in a folder. */
+export class ProfileDetector {
+  private shell?: Promise<Env | undefined>;
 
-  const own = read('folder');
-  if (own) return { profile: own, source: 'folder' };
-  const usual = read('default');
-  if (usual === undefined || read('failed') !== undefined) return { source: 'unknown' };
-  return { profile: usual || undefined, source: 'default' };
+  constructor(private readonly env: Env) {}
+
+  /**
+   * direnv is asked apart from the shell because its hook only runs when a prompt is shown. It never
+   * loads an `.envrc` that the user has not allowed.
+   */
+  async detect(folder: string): Promise<DetectedProfile> {
+    const known = this.shell;
+    const shell = await this.prepare();
+    // The user may have changed it since: the next time will know.
+    if (known) this.refresh();
+    if (!shell) return { source: 'unknown' };
+
+    const output = await run('sh', ['-c', ASK_DIRENV], withoutProfile(shell), folder).catch(() => FAILED);
+    if (output.endsWith(FAILED)) return { source: 'unknown' };
+    const own = /@@(.+)@@/.exec(output)?.[1];
+    if (own) return { profile: own, source: 'folder' };
+    return { profile: shell.CLAUDE_CONFIG_DIR || undefined, source: 'default' };
+  }
+
+  /** Starting the shell of the user is slow, and it is the same for every folder: it is only awaited once. */
+  prepare(): Promise<Env | undefined> {
+    this.shell ??= this.readShell().then((env) => {
+      if (!env) this.shell = undefined;
+      return env;
+    });
+    return this.shell;
+  }
+
+  private refresh(): void {
+    void this.readShell().then((env) => {
+      if (env) this.shell = Promise.resolve(env);
+    });
+  }
+
+  /** What the user has in a new terminal. Nothing if it fails. */
+  private async readShell(): Promise<Env | undefined> {
+    // What this window inherited must not pass for the user's default.
+    const output = await run(this.env.SHELL || 'bash', ['-ic', `exec sh -c 'printf "${MARK}"; env -0'`], withoutProfile(this.env))
+      .catch(() => '');
+    const start = output.lastIndexOf(MARK);
+    if (start < 0) return undefined;
+    const variables = output.slice(start + MARK.length).split('\0').filter(Boolean);
+    return Object.fromEntries(variables.map((v) => [v.slice(0, v.indexOf('=')), v.slice(v.indexOf('=') + 1)]));
+  }
 }
 
-function runInUserShell(command: string, env: NodeJS.ProcessEnv): Promise<string> {
-  // What this window inherited must not pass for the user's default.
-  const clean = Object.fromEntries(
+/** The start-up files of the user may print something before. */
+const MARK = '@@environment@@';
+const FAILED = 'direnv-failed';
+const ASK_DIRENV = `command -v direnv >/dev/null || exit 0
+direnv exec . sh -c 'printf "@@%s@@" "$CLAUDE_CONFIG_DIR"' || printf "\\n${FAILED}"`;
+
+function withoutProfile(env: Env): Env {
+  return Object.fromEntries(
     Object.entries(env).filter(([name]) => name !== 'CLAUDE_CONFIG_DIR' && !name.startsWith('DIRENV_')),
   );
+}
+
+function run(command: string, args: string[], env: Env, cwd?: string): Promise<string> {
   return new Promise((resolve, reject) => {
     // Detached: an interactive shell would otherwise try to take over our terminal.
-    const child = spawn(env.SHELL || 'bash', ['-ic', command], {
-      env: clean,
-      detached: true,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
+    const child = spawn(command, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
     const timer = setTimeout(() => {
       try {
         if (child.pid) process.kill(-child.pid, 'SIGKILL');

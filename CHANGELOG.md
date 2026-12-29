@@ -4,6 +4,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- Starting a session is faster: it no longer waits for your shell each time to find out the account.
+
 ### Fixed
 - A double click on a session could open it twice, with two agents writing to the same conversation.
 

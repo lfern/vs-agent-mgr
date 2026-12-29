@@ -64,6 +64,8 @@ export interface UsageReading extends Usage {
 export interface AgentAdapter {
   readonly id: string;
   readonly label: string;
+  /** Does in advance what would make the user wait later. */
+  prepare(): Promise<void>;
   /** Finds and reads the agent's own history. Must never write to it. */
   listSessions(): Promise<AgentSession[]>;
   /** Shell command that resumes the session when run in its `cwd`. */
