@@ -18,7 +18,8 @@ export interface Launch {
 export interface Process {
   /** In seconds. */
   age: number;
-  command: string;
+  /** Nothing if it could not be read: only that the process exists is known. */
+  command?: string;
 }
 
 export type Processes = Map<number, Process>;
@@ -26,12 +27,32 @@ export type Processes = Map<number, Process>;
 /** VS Code brings back the terminals some seconds before or after it starts the extensions. */
 const START_MARGIN = 60;
 
-export async function processesOf(pids: (number | undefined)[]): Promise<Processes> {
-  const known = pids.filter((pid) => !!pid);
+export async function processesOf(pids: (number | undefined)[], ps = 'ps'): Promise<Processes> {
+  const known = pids.filter((pid): pid is number => !!pid);
   if (!known.length) return new Map();
   const args = ['-ww', '-o', 'pid=,etime=,args=', '-p', known.join(',')];
-  // It also fails when none of them exists, with nothing to read.
-  return new Promise((resolve) => execFile('ps', args, (_error, stdout) => resolve(parseProcesses(stdout))));
+  return new Promise((resolve) => {
+    execFile(ps, args, (error, stdout, stderr) => {
+      // It ends with 1, in silence, when none of them exists. Anything else is a failure: it is not
+      // installed or, as in Alpine, it does not know these options.
+      const works = !error || (error.code === 1 && !stderr.trim());
+      resolve(works ? parseProcesses(stdout) : existing(known));
+    });
+  });
+}
+
+function existing(pids: number[]): Processes {
+  return new Map(pids.filter(exists).map((pid) => [pid, { age: Infinity }]));
+}
+
+export function exists(pid: number | undefined): boolean {
+  if (!pid) return false; // 0 would ask about our own group.
+  try {
+    process.kill(pid, 0); // Signal 0 only asks if the process exists.
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Reads the output of `ps`, where the age is `[[days-]hours:]minutes:seconds`. */
@@ -49,8 +70,11 @@ export function parseProcesses(text: string): Processes {
 
 /** The number is not enough: after a restart of the system, another process may have it. */
 export function isRunning(launch: Launch, processes: Processes): boolean {
-  // The command has the path of its ticket, which is named like the signal file.
-  return !!launch.pid && !!processes.get(launch.pid)?.command.includes(path.basename(launch.signalFile));
+  const found = processes.get(launch.pid ?? 0);
+  if (!found) return false;
+  // The command has the path of its ticket, which is named like the signal file. If it is not known, better
+  // to think that it runs: starting a second agent would damage the conversation.
+  return found.command === undefined || found.command.includes(path.basename(launch.signalFile));
 }
 
 /** Sessions of a window that were running when it closed, and did not survive. */

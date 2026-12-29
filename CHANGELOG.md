@@ -8,6 +8,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Starting a session is faster: it no longer waits for your shell each time to find out the account.
 
 ### Fixed
+- On systems without `ps`, or with a reduced one as in Alpine, a session that was still running could be opened again.
 - A double click on a session could open it twice, with two agents writing to the same conversation.
 
 ## [0.4.1] - 2026-12-29

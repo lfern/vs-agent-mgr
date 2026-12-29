@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { Inbox } from './inbox';
 import { t } from './l10n';
-import { isNewShell, isRunning, lostSessions, processesOf, type Launch } from './launches';
+import { exists, isNewShell, isRunning, lostSessions, processesOf, type Launch } from './launches';
 import { SIGNAL_ENV, USAGE_ENV, type AgentSignal } from './model';
 import { OneAtATime } from './oneAtATime';
 import { withoutShell } from './shell';
@@ -258,8 +258,8 @@ export class Launcher implements vscode.Disposable {
     if (choice !== move) return false;
     const pid = await own.terminal.processId;
     own.terminal.dispose();
-    for (let i = 0; i < 50 && isAlive(pid); i++) await new Promise((done) => setTimeout(done, 100));
-    if (isAlive(pid)) {
+    for (let i = 0; i < 50 && exists(pid); i++) await new Promise((done) => setTimeout(done, 100));
+    if (exists(pid)) {
       void vscode.window.showErrorMessage(t('The session did not close, so it was not moved.'));
       return false;
     }
@@ -399,14 +399,4 @@ async function askForTrust(): Promise<void> {
     manage,
   );
   if (choice === manage) await vscode.commands.executeCommand('workbench.trust.manage');
-}
-
-function isAlive(pid: number | undefined): boolean {
-  if (!pid) return false;
-  try {
-    process.kill(pid, 0); // Signal 0 only asks if the process exists.
-    return true;
-  } catch {
-    return false;
-  }
 }
