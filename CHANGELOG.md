@@ -8,6 +8,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Screenshot in the README.
 
 ### Fixed
+- After restarting VS Code, sessions came back as empty shells. Now it offers to reopen them.
+- After reloading the window, its sessions could disappear from the list of open sessions.
+- After restarting the computer, a closed session could look as if it was still running.
 - The search message was always in Spanish.
 
 ## [0.4.0] - 2026-12-29

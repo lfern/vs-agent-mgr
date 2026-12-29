@@ -93,5 +93,6 @@
   "you have used {0} of today's budget ({1}).": "hoy llevas el {0} del presupuesto del día ({1}).",
   "{0} since {1}": "{0} desde las {1}",
   "The folder no longer exists.": "La carpeta ya no existe.",
-  "Searching: {0}": "Buscando: {0}"
+  "Searching: {0}": "Buscando: {0}",
+  "Sessions that were open when VS Code closed: {0}": "Sesiones que estaban abiertas al cerrar VS Code: {0}"
 }

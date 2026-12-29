@@ -27,6 +27,7 @@ export class SessionCommands implements vscode.Disposable {
       register('newSession', (node) => this.startInNode(node, false)),
       register('newSessionInWindow', (node) => this.startInNode(node, true)),
       register('addRepo', () => this.addRepo()),
+      vscode.workspace.onDidGrantWorkspaceTrust(() => this.offerRestore()),
     ];
   }
 
@@ -34,10 +35,29 @@ export class SessionCommands implements vscode.Disposable {
   async offerReopen(sessionId: string): Promise<void> {
     const reopen = t('Reopen');
     const choice = await vscode.window.showInformationMessage(t('Session closed. The conversation is saved.'), reopen);
-    if (choice !== reopen) return;
+    if (choice === reopen) await this.reopen(sessionId);
+  }
+
+  private async reopen(sessionId: string): Promise<void> {
     const session = await this.tree.findSession(sessionId);
     if (session) await this.resume(session, session.cwd, false);
     else void vscode.window.showWarningMessage(t('The session was not found in the history.'));
+  }
+
+  /** After a restart, the agents of this window are gone, but their conversations are not. */
+  async offerRestore(): Promise<void> {
+    if (!vscode.workspace.isTrusted) return;
+    const lost = await this.launcher.lost();
+    if (!lost.length) return;
+    const reopen = t('Reopen');
+    const choice = await vscode.window.showInformationMessage(
+      t('Sessions that were open when VS Code closed: {0}', lost.length),
+      reopen,
+    );
+    await this.launcher.forgetLost();
+    if (choice !== reopen) return;
+    await this.launcher.closeEmptyShells(lost.length);
+    for (const { sessionId } of lost) await this.reopen(sessionId!);
   }
 
   dispose(): void {

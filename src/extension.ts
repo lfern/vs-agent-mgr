@@ -77,5 +77,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   await launcher.start();
   await signals.start();
   await tree.reloadState();
+  void sessions.offerRestore();
   await quota.start();
 }
