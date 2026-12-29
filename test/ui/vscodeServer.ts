@@ -34,8 +34,12 @@ export class VscodeServer {
     }
   }
 
+  get address(): string {
+    return `http://127.0.0.1:${this.port}`;
+  }
+
   url(folder: string): string {
-    return `http://127.0.0.1:${this.port}/?folder=${encodeURIComponent(folder)}`;
+    return `${this.address}/?folder=${encodeURIComponent(folder)}`;
   }
 
   async start(): Promise<void> {
@@ -52,7 +56,7 @@ export class VscodeServer {
       // Nothing from the real environment, such as accounts or tokens.
       env: { HOME: home, SHELL: '/bin/bash', LANG: 'C.UTF-8', PATH: `${home}/bin:/usr/bin:/bin` },
     });
-    await until('VS Code starts', async () => (await fetch(`http://127.0.0.1:${this.port}/version`)).ok);
+    await until('VS Code starts', async () => (await fetch(`${this.address}/version`)).ok);
   }
 
   /** Stops it at once, with its terminals, as when the system restarts. */
