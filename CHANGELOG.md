@@ -1,73 +1,73 @@
-# Cambios
+# Changelog
 
-Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
+Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [0.3.0] - 2026-12-29
 
-### Añadido
-- "Añadir repo…": elige cualquier carpeta para empezar una sesión en ella o solo añadirla a la lista,
-  aunque nunca hayas usado Claude allí.
-- "Quitar de la lista", para los repos sin sesiones.
-- La cuenta de cada repo se detecta con direnv (`CLAUDE_CONFIG_DIR` en su `.envrc`) y con tu shell.
+### Added
+- "Añadir repo…" (add a repo): choose any folder to start a session in it or just add it to the list,
+  even if you have never used Claude there.
+- "Quitar de la lista" (remove from the list), for repos without sessions.
+- The account of each repo is detected with direnv (`CLAUDE_CONFIG_DIR` in its `.envrc`) and your shell.
 
-### Cambiado
-- La extensión se llama ahora "Agent Session Manager" (antes "Agent Manager") y tiene icono nuevo.
-- Una sesión nueva usa la cuenta que indique el `.envrc` del repo. Antes solo contaba el historial.
+### Changed
+- The extension is now called "Agent Session Manager" (it was "Agent Manager") and has a new icon.
+- A new session uses the account set in the repo's `.envrc`. Before, only the history counted.
 
 ## [0.2.6] - 2026-12-28
 
-### Añadido
-- Vista "Sesiones abiertas", con las de todas las ventanas.
-- Marcas ⭐ y 🔔 en las pestañas de las sesiones que han terminado o te necesitan.
+### Added
+- "Sesiones abiertas" (open sessions) view, with those of every window.
+- ⭐ and 🔔 marks on the tabs of sessions that have finished or need you.
 
 ## [0.2.5] - 2026-12-28
 
-### Añadido
-- Avisos de la ventana de 5 h, de la semana y del ritmo de gasto.
+### Added
+- Warnings for the 5-hour window, the week and the spending pace.
 
-### Cambiado
-- La cuota se pregunta a Claude Code con `/usage`, así que cuenta todo el uso de la cuenta.
+### Changed
+- The quota is read from Claude Code with `/usage`, so it counts all the use of the account.
 
-### Eliminado
-- La lectura de los datos de usage-guard, que ya no hace falta.
+### Removed
+- Reading data from usage-guard, which is no longer needed.
 
 ## [0.2.4] - 2026-12-28
 
-### Añadido
-- Si usage-guard está instalado, se usa su inicio del día para la cuota.
+### Added
+- If usage-guard is installed, its start of the day is used for the quota.
 
 ## [0.2.3] - 2026-12-28
 
-### Cambiado
-- La terminal termina con el agente y no deja una shell detrás. Si el agente falla, el error queda a la
-  vista hasta pulsar Intro.
+### Changed
+- The terminal ends with the agent and leaves no shell behind. If the agent fails, the error stays
+  visible until you press Enter.
 
 ## [0.2.2] - 2026-12-28
 
-### Añadido
-- Al cerrar la pestaña de una sesión se ofrece reabrirla.
+### Added
+- When you close the tab of a session, you can reopen it.
 
-### Cambiado
-- La pestaña se cierra al salir de Claude.
+### Changed
+- The tab closes when you exit Claude.
 
 ## [0.2.1] - 2026-12-28
 
-### Añadido
-- Una sesión abierta se puede mover a la ventana de su repo.
+### Added
+- An open session can be moved to the window of its repo.
 
-### Corregido
-- La cuenta elegida sale en la barra de estado aunque aún no tenga datos de cuota.
+### Fixed
+- The chosen account is shown in the status bar even before it has quota data.
 
 ## [0.2.0] - 2026-12-28
 
-### Añadido
-- Cuentas: elige una para ver solo sus proyectos, repos y sesiones.
-- Cuota propia, con presupuesto diario y avisos, sin depender de usage-guard.
+### Added
+- Accounts: choose one to see only its projects, repos and sessions.
+- Built-in quota, with a daily budget and warnings, without depending on usage-guard.
 
-### Cambiado
-- Las sesiones se abren en la ventana actual. En la de su repo, con clic derecho.
+### Changed
+- Sessions open in the current window. Right-click to open them in the window of their repo.
 
 ## [0.1.0] - 2026-12-28
 
-### Añadido
-- Primera versión: lista de repos y sesiones, buscador, proyectos, repos fijados y avisos.
+### Added
+- First version: list of repos and sessions, search, projects, pinned repos and alerts.
