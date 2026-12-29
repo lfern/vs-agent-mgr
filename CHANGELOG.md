@@ -4,6 +4,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-29
+
 ### Changed
 - Starting a session is faster: it no longer waits for your shell each time to find out the account.
 
