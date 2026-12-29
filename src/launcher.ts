@@ -5,6 +5,7 @@ import { Inbox } from './inbox';
 import { t } from './l10n';
 import { isNewShell, isRunning, lostSessions, processesOf, type Launch } from './launches';
 import { SIGNAL_ENV, USAGE_ENV, type AgentSignal } from './model';
+import { OneAtATime } from './oneAtATime';
 import { withoutShell } from './shell';
 import type { SessionState } from './signals';
 import { writeJson } from './store';
@@ -61,6 +62,7 @@ export class Launcher implements vscode.Disposable {
   private readonly closing = new Set<vscode.Terminal>();
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChange = this.changed.event;
+  private readonly starting = new OneAtATime();
   private askedForTrust = false;
   /** Clicked in this window before it was trusted. */
   private waiting?: RunRequest;
@@ -298,8 +300,14 @@ export class Launcher implements vscode.Disposable {
       this.open.find((o) => o.signalFile === request.signalFile)?.terminal.show();
       return;
     }
-    if (request.sessionId && (await this.showRunning(request.sessionId))) return;
+    const { sessionId } = request;
+    if (!sessionId) return this.launch(request);
+    await this.starting.run(sessionId, async () => {
+      if (!(await this.showRunning(sessionId))) await this.launch(request);
+    });
+  }
 
+  private async launch(request: RunRequest): Promise<void> {
     const name = `${request.agentId}-${randomUUID()}.json`;
     const signalFile = path.join(this.signalDir, name);
     const { sessionId, title, cwd } = request;
