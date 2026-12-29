@@ -1,0 +1,352 @@
+{
+  "name": "vs-agent-mgr",
+  "displayName": "Agent Manager",
+  "description": "Todos los repos en los que has usado un agente de código, con sus sesiones, de un vistazo.",
+  "version": "0.2.6",
+  "publisher": "lfern",
+  "private": true,
+  "engines": {
+    "vscode": "^1.93.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./out/src/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "La lista funciona siempre; las sesiones solo se abren en carpetas de confianza."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "agentMgr",
+          "title": "Agent Manager",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "agentMgr": [
+        {
+          "id": "agentMgr.open",
+          "name": "Sesiones abiertas",
+          "icon": "media/icon.svg",
+          "initialSize": 1
+        },
+        {
+          "initialSize": 3,
+          "id": "agentMgr.repos",
+          "name": "Repos",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "agentMgr.open",
+        "contents": "No hay sesiones abiertas."
+      },
+      {
+        "view": "agentMgr.repos",
+        "contents": "No hay sesiones que mostrar."
+      }
+    ],
+    "commands": [
+      {
+        "command": "agentMgr.search",
+        "title": "Buscar",
+        "category": "Agent Manager",
+        "icon": "$(search)"
+      },
+      {
+        "command": "agentMgr.clearSearch",
+        "title": "Quitar búsqueda",
+        "category": "Agent Manager",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "agentMgr.refresh",
+        "title": "Actualizar",
+        "category": "Agent Manager",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "agentMgr.showAutomated",
+        "title": "Mostrar sesiones automáticas",
+        "category": "Agent Manager"
+      },
+      {
+        "command": "agentMgr.hideAutomated",
+        "title": "Ocultar sesiones automáticas",
+        "category": "Agent Manager"
+      },
+      {
+        "command": "agentMgr.showAlerts",
+        "title": "Ver sesiones que esperan",
+        "category": "Agent Manager"
+      },
+      {
+        "command": "agentMgr.newProject",
+        "title": "Nuevo proyecto…",
+        "category": "Agent Manager",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "agentMgr.resume",
+        "title": "Reanudar sesión"
+      },
+      {
+        "command": "agentMgr.newSession",
+        "title": "Nueva sesión",
+        "icon": "$(add)"
+      },
+      {
+        "command": "agentMgr.pin",
+        "title": "Fijar arriba",
+        "icon": "$(pin)"
+      },
+      {
+        "command": "agentMgr.unpin",
+        "title": "Dejar de fijar",
+        "icon": "$(pinned)"
+      },
+      {
+        "command": "agentMgr.moveToProject",
+        "title": "Mover a proyecto…"
+      },
+      {
+        "command": "agentMgr.renameProject",
+        "title": "Renombrar proyecto…"
+      },
+      {
+        "command": "agentMgr.deleteProject",
+        "title": "Borrar proyecto (no toca los repos)"
+      },
+      {
+        "command": "agentMgr.selectAccount",
+        "title": "Elegir cuenta…",
+        "category": "Agent Manager",
+        "icon": "$(account)"
+      },
+      {
+        "command": "agentMgr.resumeInWindow",
+        "title": "Abrir en ventana nueva"
+      },
+      {
+        "command": "agentMgr.newSessionInWindow",
+        "title": "Nueva sesión en ventana nueva"
+      },
+      {
+        "command": "agentMgr.closeOpen",
+        "title": "Cerrar sesión",
+        "icon": "$(close)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "agentMgr.selectAccount",
+          "when": "view == agentMgr.repos",
+          "group": "navigation@0"
+        },
+        {
+          "command": "agentMgr.search",
+          "when": "view == agentMgr.repos",
+          "group": "navigation@1"
+        },
+        {
+          "command": "agentMgr.clearSearch",
+          "when": "view == agentMgr.repos && agentMgr.filtering",
+          "group": "navigation@2"
+        },
+        {
+          "command": "agentMgr.newProject",
+          "when": "view == agentMgr.repos",
+          "group": "navigation@3"
+        },
+        {
+          "command": "agentMgr.refresh",
+          "when": "view == agentMgr.repos",
+          "group": "navigation@4"
+        },
+        {
+          "command": "agentMgr.showAutomated",
+          "when": "view == agentMgr.repos && !agentMgr.automatedVisible",
+          "group": "1_show"
+        },
+        {
+          "command": "agentMgr.hideAutomated",
+          "when": "view == agentMgr.repos && agentMgr.automatedVisible",
+          "group": "1_show"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "agentMgr.closeOpen",
+          "when": "view == agentMgr.open && viewItem == 'open;here'",
+          "group": "inline"
+        },
+        {
+          "command": "agentMgr.newSession",
+          "when": "view == agentMgr.repos && viewItem =~ /^(repo|worktree)\\b.*;open/",
+          "group": "inline@2"
+        },
+        {
+          "command": "agentMgr.newSession",
+          "when": "view == agentMgr.repos && viewItem =~ /^(repo|worktree)\\b.*;open/",
+          "group": "1_open"
+        },
+        {
+          "command": "agentMgr.pin",
+          "when": "view == agentMgr.repos && viewItem =~ /^repo\\b.*;unpinned/",
+          "group": "inline@1"
+        },
+        {
+          "command": "agentMgr.unpin",
+          "when": "view == agentMgr.repos && viewItem =~ /^repo\\b.*;pinned/",
+          "group": "inline@1"
+        },
+        {
+          "command": "agentMgr.moveToProject",
+          "when": "view == agentMgr.repos && viewItem =~ /^repo\\b/",
+          "group": "2_project"
+        },
+        {
+          "command": "agentMgr.resume",
+          "when": "view == agentMgr.repos && viewItem == 'session;open'",
+          "group": "1_open"
+        },
+        {
+          "command": "agentMgr.renameProject",
+          "when": "view == agentMgr.repos && viewItem == project",
+          "group": "2_project@1"
+        },
+        {
+          "command": "agentMgr.deleteProject",
+          "when": "view == agentMgr.repos && viewItem == project",
+          "group": "2_project@2"
+        },
+        {
+          "command": "agentMgr.resumeInWindow",
+          "when": "view == agentMgr.repos && viewItem == 'session;open'",
+          "group": "1_open@2"
+        },
+        {
+          "command": "agentMgr.newSessionInWindow",
+          "when": "view == agentMgr.repos && viewItem =~ /^(repo|worktree)\\b.*;open/",
+          "group": "1_open@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "agentMgr.closeOpen",
+          "when": "false"
+        },
+        {
+          "command": "agentMgr.resume",
+          "when": "false"
+        },
+        {
+          "command": "agentMgr.newSession",
+          "when": "false"
+        },
+        {
+          "command": "agentMgr.pin",
+          "when": "false"
+        },
+        {
+          "command": "agentMgr.unpin",
+          "when": "false"
+        },
+        {
+          "command": "agentMgr.moveToProject",
+          "when": "false"
+        },
+        {
+          "command": "agentMgr.renameProject",
+          "when": "false"
+        },
+        {
+          "command": "agentMgr.deleteProject",
+          "when": "false"
+        },
+        {
+          "command": "agentMgr.showAutomated",
+          "when": "!agentMgr.automatedVisible"
+        },
+        {
+          "command": "agentMgr.hideAutomated",
+          "when": "agentMgr.automatedVisible"
+        },
+        {
+          "command": "agentMgr.clearSearch",
+          "when": "agentMgr.filtering"
+        },
+        {
+          "command": "agentMgr.resumeInWindow",
+          "when": "false"
+        },
+        {
+          "command": "agentMgr.newSessionInWindow",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Agent Manager",
+      "properties": {
+        "agentMgr.sound": {
+          "type": "boolean",
+          "default": false,
+          "description": "Sonido cuando una sesión termina o te necesita. Déjalo desactivado si ya tienes hooks de Claude Code que suenan."
+        },
+        "agentMgr.quota.alerts": {
+          "type": "boolean",
+          "default": true,
+          "description": "Avisar de la cuota: ventana de 5 h y semana al 80% y al 95%, ritmo de la semana y presupuesto de hoy."
+        },
+        "agentMgr.quota.warn": {
+          "type": "number",
+          "default": 0.8,
+          "description": "Primer aviso: parte del presupuesto de hoy ya gastada."
+        },
+        "agentMgr.quota.limit": {
+          "type": "number",
+          "default": 1,
+          "description": "Segundo aviso."
+        },
+        "agentMgr.quota.excess": {
+          "type": "number",
+          "default": 1.2,
+          "description": "Por encima de esta parte, la barra se pone roja y el aviso se repite."
+        },
+        "agentMgr.quota.repeatMinutes": {
+          "type": "number",
+          "default": 15,
+          "minimum": 1,
+          "description": "Cada cuántos minutos se repite el aviso por encima de `excess`."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "npm run build && node --test out/test/",
+    "package": "npm run build && npx --yes @vscode/vsce package --allow-missing-repository --skip-license"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "1.93.0",
+    "typescript": "^5.6.0"
+  }
+}

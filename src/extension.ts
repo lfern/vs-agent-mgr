@@ -1,0 +1,311 @@
+import { randomUUID } from 'node:crypto';
+import * as path from 'node:path';
+import * as vscode from 'vscode';
+import { ClaudeAdapter } from './agents/claude/adapter';
+import { Launcher, type OpenSession } from './launcher';
+import { accountsOf } from './catalog';
+import type { Account, AgentAdapter, AgentSession } from './model';
+import { OpenSessionsView } from './openSessions';
+import { QuotaMonitor } from './quotaMonitor';
+import { Signals, type Alert } from './signals';
+import { playSound } from './sound';
+import { moveToProject, openStore, type Store } from './store';
+import { RepoTree, type Node } from './tree';
+
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
+  const storage = context.globalStorageUri.fsPath;
+  const adapters: AgentAdapter[] = [new ClaudeAdapter(path.join(storage, 'settings'))];
+
+  const store = openStore(path.join(storage, 'state.json'));
+  const signals = new Signals(
+    storage,
+    adapters,
+    (file, signal) => launcher.learnSession(file, signal),
+    (alert) => void announce(alert),
+  );
+  const quota = new QuotaMonitor(storage, adapters);
+  const launcher = new Launcher(
+    storage,
+    signals.inbox.dir,
+    quota.inbox.dir,
+    (file) => void signals.clear([file]),
+    (sessionId) => void offerReopen(sessionId),
+  );
+  const tree = new RepoTree(adapters, store, signals);
+  const view = vscode.window.createTreeView('agentMgr.repos', {
+    treeDataProvider: tree,
+    dragAndDropController: tree,
+    canSelectMany: true,
+    showCollapseAll: true,
+  });
+  const openSessions = new OpenSessionsView(launcher, signals, tree);
+  const openView = vscode.window.createTreeView('agentMgr.open', { treeDataProvider: openSessions });
+  const alertBar = vscode.window.createStatusBarItem('agentMgr.alerts', vscode.StatusBarAlignment.Left, 0);
+  alertBar.name = 'Avisos de agentes';
+  alertBar.command = 'agentMgr.showAlerts';
+
+  const describe = async (alert: Alert) => {
+    const session = await tree.findSession(alert.sessionId);
+    return { title: session?.title ?? 'Sesión nueva', repo: path.basename(alert.cwd) };
+  };
+
+  async function announce(alert: Alert): Promise<void> {
+    const own = launcher.owns(alert.file);
+    // Only the window that runs the session makes a sound, so it is heard once.
+    if (own && vscode.workspace.getConfiguration('agentMgr').get('sound')) {
+      void playSound(alert.kind, storage).catch(() => undefined);
+    }
+    if (launcher.isLookingAt(alert.file)) return signals.clear([alert.file]);
+    if (!own && !vscode.window.state.focused) return;
+
+    const { title, repo } = await describe(alert);
+    const go = 'Ir a la sesión';
+    const choice =
+      alert.kind === 'done'
+        ? await vscode.window.showInformationMessage(`${alert.agentLabel} ha terminado en ${repo}: ${title}`, go)
+        : await vscode.window.showWarningMessage(`${alert.agentLabel} te necesita en ${repo}: ${title}`, go);
+    if (choice === go) await goTo(alert);
+  }
+
+  async function goTo(alert: Alert): Promise<void> {
+    await launcher.show(alert.file);
+    await signals.clear([alert.file]);
+  }
+
+  const showAlertCount = () => {
+    const count = signals.alerts.length;
+    const text = count === 1 ? '1 sesión espera que la mires' : `${count} sesiones esperan que las mires`;
+    view.badge = count ? { value: count, tooltip: text } : undefined;
+    alertBar.text = `$(bell-dot) ${count}`;
+    alertBar.tooltip = text;
+    if (count) alertBar.show();
+    else alertBar.hide();
+  };
+
+  const markTabs = () =>
+    launcher.markTabs(
+      (file) => signals.stateOf(file),
+      ({ sessionId, title, cwd }) => {
+        const known = sessionId ? tree.knownSession(sessionId) : undefined;
+        return known ? `${path.basename(cwd ?? known.cwd)}: ${known.title}` : title ?? 'Sesión';
+      },
+    );
+
+  const clearSeen = () =>
+    void signals.clear(signals.alerts.map((a) => a.file).filter((file) => launcher.isLookingAt(file)));
+
+  const change = async (update: Parameters<Store['update']>[0]) => {
+    await store.update(update);
+    await tree.reloadState();
+  };
+
+  const showAccount = () => {
+    view.description = tree.account ? `cuenta ${tree.account.label}` : undefined;
+    void quota.showOnly(tree.accountId, tree.account);
+  };
+
+  const askAccount = async (accounts: Account[], title: string) =>
+    accounts.length < 2
+      ? accounts[0]
+      : (await vscode.window.showQuickPick(accounts.map((a) => ({ label: a.label, account: a })), { title }))?.account;
+
+  const resume = async (node: Node, ownWindow: boolean) => {
+    if (node.kind !== 'session') return;
+    await resumeSession(node.entry.session, node.entry.folder, ownWindow);
+  };
+
+  const resumeSession = async (session: AgentSession, folder: string, ownWindow: boolean) => {
+    const adapter = adapters.find((a) => a.id === session.agentId)!;
+    await signals.clear(signals.alerts.filter((a) => a.sessionId === session.id).map((a) => a.file));
+    await launcher.run(
+      {
+        kind: 'run',
+        folder,
+        cwd: session.cwd,
+        title: `${path.basename(folder)}: ${session.title}`,
+        command: await adapter.resumeCommand(session),
+        agentId: adapter.id,
+        sessionId: session.id,
+      },
+      ownWindow,
+    );
+  };
+
+  /** VS Code does not let us ask before a tab is closed, so we offer to undo it. */
+  async function offerReopen(sessionId: string): Promise<void> {
+    const reopen = 'Reabrir';
+    const choice = await vscode.window.showInformationMessage('Sesión cerrada. La conversación está guardada.', reopen);
+    if (choice !== reopen) return;
+    const session = await tree.findSession(sessionId);
+    if (session) await resumeSession(session, session.cwd, false);
+    else void vscode.window.showWarningMessage('No se ha encontrado la sesión en el historial.');
+  }
+
+  const newSession = async (node: Node, ownWindow: boolean) => {
+    if (node.kind !== 'repo' && node.kind !== 'worktree') return;
+    const folder = node.kind === 'repo' ? node.repo.path : node.worktree.folder;
+    const account = await askAccount(accountsOf(node.repo), '¿Con qué cuenta?');
+    const adapter = adapters.find((a) => account?.id.startsWith(`${a.id}:`));
+    if (!account || !adapter) return;
+    await launcher.run(
+      {
+        kind: 'run',
+        folder,
+        cwd: folder,
+        title: `${path.basename(folder)}: sesión nueva`,
+        command: await adapter.newSessionCommand(account.id, folder),
+        agentId: adapter.id,
+      },
+      ownWindow,
+    );
+  };
+
+  const search = (query: string) => {
+    tree.search(query);
+    view.message = query.trim() ? `Buscando: ${query.trim()}` : undefined;
+    void vscode.commands.executeCommand('setContext', 'agentMgr.filtering', !!query.trim());
+  };
+
+  const askProjectName = (value = '') =>
+    vscode.window.showInputBox({
+      title: 'Nombre del proyecto',
+      value,
+      validateInput: (text) => (text.trim() ? undefined : 'Escribe un nombre'),
+    });
+
+  /** Commands get the clicked node and, with several selected, all of them. */
+  const reposOf = (node: Node, selected?: Node[]) =>
+    (selected?.includes(node) ? selected : [node]).flatMap((n) => (n.kind === 'repo' ? [n.repo.path] : []));
+
+  let lastQuery = '';
+  const commands: Record<string, (node: Node, selected?: Node[]) => unknown> = {
+    search: () => {
+      const input = vscode.window.createInputBox();
+      input.title = 'Buscar por proyecto, repo o título';
+      input.value = lastQuery;
+      input.onDidChangeValue((value) => search((lastQuery = value)));
+      input.onDidAccept(() => input.hide());
+      input.onDidHide(() => input.dispose());
+      input.show();
+    },
+    clearSearch: () => search((lastQuery = '')),
+    refresh: () => tree.refresh(),
+    showAutomated: () => change((s) => void (s.showAutomated = true)),
+    hideAutomated: () => change((s) => void (s.showAutomated = false)),
+
+    resume: (node) => resume(node, false),
+    resumeInWindow: (node) => resume(node, true),
+    newSession: (node) => newSession(node, false),
+    newSessionInWindow: (node) => newSession(node, true),
+
+    selectAccount: async () => {
+      if (!tree.accounts.length) await tree.refresh();
+      const all = { label: 'Todas', id: undefined };
+      const items = [all, ...tree.accounts.map((a) => ({ label: a.label, id: a.id as string | undefined }))].map((i) => ({
+        ...i,
+        description: i.id === tree.account?.id ? 'actual' : undefined,
+      }));
+      const choice = await vscode.window.showQuickPick(items, { title: 'Cuenta que quieres ver' });
+      if (choice) await change((s) => void (s.account = choice.id));
+    },
+    showAlerts: async () => {
+      const items = await Promise.all(
+        signals.alerts.map(async (alert) => {
+          const { title, repo } = await describe(alert);
+          return { label: title, description: repo, detail: alert.kind === 'done' ? 'Ha terminado' : 'Te necesita', alert };
+        }),
+      );
+      const choice = await vscode.window.showQuickPick(items, { title: 'Sesiones que esperan' });
+      if (choice) await goTo(choice.alert);
+    },
+
+    pin: (node, selected) => {
+      const repos = reposOf(node, selected);
+      return change((s) => void (s.pinned = [...new Set([...s.pinned, ...repos])]));
+    },
+    unpin: (node, selected) => {
+      const repos = reposOf(node, selected);
+      return change((s) => void (s.pinned = s.pinned.filter((r) => !repos.includes(r))));
+    },
+    newProject: async () => {
+      const name = await askProjectName();
+      if (name) await change((s) => void s.projects.push({ id: randomUUID(), name: name.trim(), repos: [] }));
+    },
+    moveToProject: async (node, selected) => {
+      const repos = reposOf(node, selected);
+      const { projects } = await store.read();
+      const create = { label: '$(new-folder) Nuevo proyecto…', id: 'new' };
+      const none = { label: '$(close) Sin proyecto', id: undefined };
+      const choice = await vscode.window.showQuickPick(
+        [...projects.map((p) => ({ label: p.name, id: p.id as string | undefined })), create, none],
+        { title: 'Mover a proyecto' },
+      );
+      if (!choice) return;
+      if (choice !== create) return change((s) => moveToProject(s, repos, choice.id));
+      const name = await askProjectName();
+      if (!name) return;
+      await change((s) => {
+        const id = randomUUID();
+        s.projects.push({ id, name: name.trim(), repos: [] });
+        moveToProject(s, repos, id);
+      });
+    },
+    renameProject: async (node) => {
+      if (node.kind !== 'group') return;
+      const name = await askProjectName(node.group.label);
+      if (name) {
+        await change((s) => {
+          const project = s.projects.find((p) => p.id === node.group.id);
+          if (project) project.name = name.trim();
+        });
+      }
+    },
+    deleteProject: async (node) => {
+      if (node.kind !== 'group') return;
+      const remove = 'Borrar proyecto';
+      const choice = await vscode.window.showWarningMessage(
+        `¿Borrar el proyecto "${node.group.label}"?`,
+        { modal: true, detail: 'Sus repos pasan a "Sin proyecto". No se borra nada del disco.' },
+        remove,
+      );
+      if (choice === remove) await change((s) => void (s.projects = s.projects.filter((p) => p.id !== node.group.id)));
+    },
+  };
+
+  context.subscriptions.push(
+    signals,
+    launcher,
+    view,
+    quota,
+    alertBar,
+    ...Object.entries(commands).map(([name, run]) => vscode.commands.registerCommand(`agentMgr.${name}`, run)),
+    openSessions,
+    openView,
+    vscode.commands.registerCommand('agentMgr.goToOpen', async ({ signalFile }: OpenSession) => {
+      await launcher.show(signalFile);
+      await signals.clear(signals.alerts.map((a) => a.file).filter((file) => file === signalFile));
+    }),
+    vscode.commands.registerCommand('agentMgr.closeOpen', ({ signalFile }: OpenSession) => launcher.close(signalFile)),
+    signals.onDidChange(showAlertCount),
+    signals.onDidChange(markTabs),
+    tree.onDidChangeTreeData(showAccount),
+    // Links in the quota tooltip.
+    vscode.commands.registerCommand('agentMgr.extendQuota', (account: string) => quota.extend(account, 5)),
+    vscode.commands.registerCommand('agentMgr.snoozeQuota', (account: string) => quota.snooze(account, 1)),
+    view.onDidChangeVisibility((e) => e.visible && void tree.refresh()),
+    vscode.window.onDidChangeWindowState((e) => {
+      if (!e.focused) return;
+      clearSeen();
+      if (view.visible) void tree.refresh();
+    }),
+    vscode.window.onDidChangeActiveTerminal(clearSeen),
+    vscode.window.tabGroups.onDidChangeTabs(clearSeen),
+    vscode.window.tabGroups.onDidChangeTabGroups(clearSeen),
+  );
+
+  // The launcher first: signals need to know which terminals belong to this window.
+  await launcher.start();
+  await signals.start();
+  await tree.reloadState();
+  await quota.start();
+}

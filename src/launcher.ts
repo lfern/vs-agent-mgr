@@ -1,0 +1,364 @@
+import { randomUUID } from 'node:crypto';
+import * as path from 'node:path';
+import * as vscode from 'vscode';
+import { Inbox } from './inbox';
+import { SIGNAL_ENV, USAGE_ENV, type AgentSignal } from './model';
+import { withoutShell } from './shell';
+import type { SessionState } from './signals';
+import { writeJson } from './store';
+import { setTabTitle } from './tabTitle';
+
+const MINUTE = 60_000;
+const MARKS: Partial<Record<SessionState, string>> = { done: '⭐ ', attention: '🔔 ' };
+/** Hooks of the user may also change the title, for some seconds: ours has to come last. */
+const TITLE_REPEATS = 8;
+
+/** Something to run in a terminal tab. */
+export interface RunRequest {
+  kind: 'run';
+  /** Folder to open when it goes to a window of its own. */
+  folder: string;
+  cwd: string;
+  title: string;
+  command: string;
+  agentId: string;
+  sessionId?: string;
+}
+
+/** Bring to the front a terminal that is already running. */
+interface ShowRequest {
+  kind: 'show';
+  /** The window that has it: see `currentWindow`. */
+  folder: string;
+  signalFile: string;
+}
+
+/** Saved for each terminal we start, so a reloaded window can find its terminals again. */
+interface Launch {
+  /** The window that has it, if it can be found again: see `currentWindow`. */
+  window?: string;
+  signalFile: string;
+  command: string;
+  pid?: number;
+  sessionId?: string;
+  title?: string;
+  cwd?: string;
+}
+
+/** A session running now. */
+export interface OpenSession {
+  signalFile: string;
+  sessionId?: string;
+  title?: string;
+  cwd?: string;
+  /** In this window. */
+  here: boolean;
+}
+
+interface OpenTerminal extends Launch {
+  terminal: vscode.Terminal;
+  state?: SessionState;
+  titleTimer?: NodeJS.Timeout;
+}
+
+/** Runs agents in editor tabs, in this window or in the one of their repo. */
+export class Launcher implements vscode.Disposable {
+  private readonly requests: Inbox;
+  private readonly launches: Inbox;
+  private open: OpenTerminal[] = [];
+  private readonly closing = new Set<vscode.Terminal>();
+  private readonly changed = new vscode.EventEmitter<void>();
+  readonly onDidChange = this.changed.event;
+  private askedForTrust = false;
+  /** Clicked in this window before it was trusted. */
+  private waiting?: RunRequest;
+  private readonly subscriptions: vscode.Disposable[] = [];
+
+  constructor(
+    storage: string,
+    private readonly signalDir: string,
+    private readonly usageDir: string,
+    private readonly onForget: (signalFile: string) => void,
+    private readonly onClosedByUser: (sessionId: string) => void,
+  ) {
+    this.requests = new Inbox(path.join(storage, 'requests'), 10 * MINUTE);
+    this.launches = new Inbox(path.join(storage, 'launches'), 7 * 24 * 60 * MINUTE);
+  }
+
+  async start(): Promise<void> {
+    this.subscriptions.push(
+      vscode.window.onDidCloseTerminal((terminal) => {
+        const own = this.open.find((o) => o.terminal === terminal);
+        this.forget(terminal);
+        const byUser = this.closing.delete(terminal) || terminal.exitStatus?.reason === vscode.TerminalExitReason.User;
+        if (byUser && own?.sessionId) this.onClosedByUser(own.sessionId);
+      }),
+      vscode.workspace.onDidGrantWorkspaceTrust(async () => {
+        if (this.waiting) await this.handle(this.waiting);
+        this.waiting = undefined;
+        await this.handleRequests();
+      }),
+    );
+    await this.findOwnTerminals();
+    await this.launches.start(() => this.changed.fire());
+    await this.requests.start(() => void this.handleRequests());
+    await this.handleRequests();
+  }
+
+  /** Runs it in this window or, if asked, in the one of its repo. */
+  async run(request: RunRequest, ownWindow: boolean): Promise<void> {
+    if (ownWindow && request.folder === currentWindow()) {
+      // VS Code never opens the same folder in two windows.
+      void vscode.window.showInformationMessage(
+        `${path.basename(request.folder)} ya está abierto en esta ventana, y VS Code no abre la misma carpeta en dos. La sesión se abre aquí.`,
+      );
+      ownWindow = false;
+    }
+    const own = request.sessionId ? this.open.find((o) => o.sessionId === request.sessionId) : undefined;
+    if (ownWindow && own) {
+      if (!(await this.closeToMove(own, request.folder))) return;
+    } else if (request.sessionId && (await this.showRunning(request.sessionId))) return;
+
+    if (ownWindow) await this.send(request);
+    else if (vscode.workspace.isTrusted) await this.handle(request);
+    else {
+      this.waiting = request;
+      await askForTrust();
+    }
+  }
+
+  /** Goes to the terminal that sent a signal, in whatever window it is. */
+  async show(signalFile: string): Promise<boolean> {
+    const own = this.open.find((o) => o.signalFile === signalFile);
+    if (own) {
+      own.terminal.show();
+      return true;
+    }
+    const launch = await this.readLaunch(signalFile);
+    if (!launch) return false;
+    if (launch.window) await this.send({ kind: 'show', folder: launch.window, signalFile });
+    else void vscode.window.showInformationMessage('Esa sesión está en otra ventana de VS Code, sin carpeta abierta.');
+    return true;
+  }
+
+  /** Every session running, in this window or in another. */
+  async sessions(): Promise<OpenSession[]> {
+    const others = (await this.readLaunches()).filter((l) => isAlive(l.pid) && !this.owns(l.signalFile));
+    const pick = ({ signalFile, sessionId, title, cwd }: Launch, here: boolean) => ({ signalFile, sessionId, title, cwd, here });
+    return [...this.open.map((o) => pick(o, true)), ...others.map((l) => pick(l, false))];
+  }
+
+  /** Closes a session of this window. */
+  close(signalFile: string): void {
+    const own = this.open.find((o) => o.signalFile === signalFile);
+    if (!own) return;
+    this.closing.add(own.terminal);
+    own.terminal.dispose();
+  }
+
+  /** Shows in the tabs of this window how their sessions are. */
+  markTabs(stateOf: (signalFile: string) => SessionState, titleOf: (session: Launch) => string): void {
+    for (const own of this.open) {
+      const state = stateOf(own.signalFile);
+      if (state === (own.state ?? 'idle')) continue;
+      const wasMarked = !!MARKS[own.state ?? 'idle'];
+      own.state = state;
+      clearInterval(own.titleTimer);
+      if (!MARKS[state] && !wasMarked) continue;
+      const write = () => {
+        if (own.pid) void setTabTitle(own.pid, `${MARKS[state] ?? ''}${titleOf(own)}`).catch(() => undefined);
+      };
+      write();
+      // While it works, the agent sets its own title.
+      if (state === 'working') continue;
+      let left = TITLE_REPEATS;
+      own.titleTimer = setInterval(() => (left-- > 0 ? write() : clearInterval(own.titleTimer)), 1000);
+    }
+  }
+
+  owns(signalFile: string): boolean {
+    return this.open.some((o) => o.signalFile === signalFile);
+  }
+
+  /** Whether the user has that terminal in front right now. */
+  isLookingAt(signalFile: string): boolean {
+    if (!vscode.window.state.focused) return false;
+    const own = this.open.find((o) => o.signalFile === signalFile);
+    const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+    return !!own && tab?.input instanceof vscode.TabInputTerminal && vscode.window.activeTerminal === own.terminal;
+  }
+
+  /** A new session only gets its id once it runs. */
+  learnSession(signalFile: string, signal: AgentSignal): void {
+    const own = this.open.find((o) => o.signalFile === signalFile);
+    if (!own || own.sessionId === signal.sessionId) return;
+    own.sessionId = signal.sessionId;
+    void this.save(own);
+  }
+
+  dispose(): void {
+    this.requests.dispose();
+    this.launches.dispose();
+    this.changed.dispose();
+    this.open.forEach((o) => clearInterval(o.titleTimer));
+    vscode.Disposable.from(...this.subscriptions).dispose();
+  }
+
+  /** Resuming a session twice would make two agents write to the same history. */
+  private async showRunning(sessionId: string): Promise<boolean> {
+    const own = this.open.find((o) => o.sessionId === sessionId);
+    if (own) return this.show(own.signalFile);
+    const launch = (await this.readLaunches()).find((l) => l.sessionId === sessionId && isAlive(l.pid));
+    return !!launch && this.show(launch.signalFile);
+  }
+
+  /** Closes a session of this window so another one can resume it. False if it is still here. */
+  private async closeToMove(own: OpenTerminal, folder: string): Promise<boolean> {
+    const move = 'Mover';
+    const choice = await vscode.window.showWarningMessage(
+      `¿Mover la sesión a la ventana de ${path.basename(folder)}?`,
+      {
+        modal: true,
+        detail: 'Se cierra aquí y se reanuda allí. La conversación se conserva, pero si el agente está trabajando, se interrumpe.',
+      },
+      move,
+    );
+    if (choice !== move) return false;
+    const pid = await own.terminal.processId;
+    own.terminal.dispose();
+    for (let i = 0; i < 50 && isAlive(pid); i++) await new Promise((done) => setTimeout(done, 100));
+    if (isAlive(pid)) {
+      void vscode.window.showErrorMessage('La sesión no se ha cerrado, así que no se ha movido.');
+      return false;
+    }
+    // The other window must not find it as still running.
+    await this.launches.take(this.launchFile(own.signalFile));
+    return true;
+  }
+
+  private async send(request: RunRequest | ShowRequest): Promise<void> {
+    await writeJson(path.join(this.requests.dir, `${randomUUID()}.json`), request);
+    // If the folder is already open in a window, VS Code brings that window to the front.
+    await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(request.folder), {
+      forceNewWindow: true,
+    });
+  }
+
+  private async handleRequests(): Promise<void> {
+    for (const { file, raw } of await this.requests.read()) {
+      let request: RunRequest | ShowRequest;
+      try {
+        request = JSON.parse(raw);
+      } catch {
+        continue;
+      }
+      if (request.folder !== currentWindow()) continue;
+      // The request stays there: it is handled as soon as the user trusts the folder.
+      if (!vscode.workspace.isTrusted) {
+        if (!this.askedForTrust) void askForTrust();
+        this.askedForTrust = true;
+        return;
+      }
+      if (await this.requests.take(file)) await this.handle(request);
+    }
+  }
+
+  private async handle(request: RunRequest | ShowRequest): Promise<void> {
+    if (request.kind === 'show') {
+      this.open.find((o) => o.signalFile === request.signalFile)?.terminal.show();
+      return;
+    }
+    if (request.sessionId && (await this.showRunning(request.sessionId))) return;
+
+    const name = `${request.agentId}-${randomUUID()}.json`;
+    const signalFile = path.join(this.signalDir, name);
+    const terminal = vscode.window.createTerminal({
+      // Without a name: with one, VS Code ignores the titles that the agent and we set.
+      cwd: request.cwd,
+      env: { [SIGNAL_ENV]: signalFile, [USAGE_ENV]: path.join(this.usageDir, name) },
+      iconPath: new vscode.ThemeIcon('comment-discussion'),
+      location: vscode.TerminalLocation.Editor,
+    });
+    const { sessionId, title, cwd } = request;
+    const command = withoutShell(request.command);
+    const own: OpenTerminal = { terminal, window: currentWindow(), command, signalFile, sessionId, title, cwd };
+    this.open.push(own);
+    this.changed.fire();
+    terminal.show();
+    terminal.sendText(command);
+
+    own.pid = await terminal.processId;
+    await this.save(own);
+  }
+
+  private async save({ window, command, signalFile, sessionId, pid, title, cwd }: OpenTerminal): Promise<void> {
+    const launch: Launch = { window, command, signalFile, sessionId, pid, title, cwd };
+    await writeJson(this.launchFile(signalFile), launch);
+  }
+
+  private async findOwnTerminals(): Promise<void> {
+    const launches = await this.readLaunches();
+    for (const terminal of vscode.window.terminals) {
+      const pid = await terminal.processId;
+      const launch = pid && launches.find((l) => l.pid === pid);
+      if (launch) this.open.push({ ...launch, terminal });
+    }
+  }
+
+  private async readLaunches(): Promise<Launch[]> {
+    return (await this.launches.read()).flatMap(({ raw }) => {
+      try {
+        return [JSON.parse(raw) as Launch];
+      } catch {
+        return [];
+      }
+    });
+  }
+
+  private async readLaunch(signalFile: string): Promise<Launch | undefined> {
+    return (await this.readLaunches()).find((l) => l.signalFile === signalFile);
+  }
+
+  private launchFile(signalFile: string): string {
+    return path.join(this.launches.dir, path.basename(signalFile));
+  }
+
+  private forget(terminal: vscode.Terminal): void {
+    for (const { signalFile, titleTimer } of this.open.filter((o) => o.terminal === terminal)) {
+      clearInterval(titleTimer);
+      void this.launches.take(this.launchFile(signalFile));
+      this.onForget(signalFile);
+    }
+    this.open = this.open.filter((o) => o.terminal !== terminal);
+    this.changed.fire();
+  }
+}
+
+/**
+ * What this window has open, if `openFolder` can bring it back to the front with it:
+ * a saved workspace or a single folder.
+ */
+function currentWindow(): string | undefined {
+  const { workspaceFile, workspaceFolders } = vscode.workspace;
+  if (workspaceFile) return workspaceFile.scheme === 'file' ? workspaceFile.fsPath : undefined;
+  return workspaceFolders?.length === 1 ? workspaceFolders[0].uri.fsPath : undefined;
+}
+
+async function askForTrust(): Promise<void> {
+  const manage = 'Gestionar confianza';
+  const choice = await vscode.window.showWarningMessage(
+    'Esta carpeta está en modo restringido, sin Git y sin agentes. Si confías en ella, márcala como de confianza y la sesión se abrirá.',
+    manage,
+  );
+  if (choice === manage) await vscode.commands.executeCommand('workbench.trust.manage');
+}
+
+function isAlive(pid: number | undefined): boolean {
+  if (!pid) return false;
+  try {
+    process.kill(pid, 0); // Signal 0 only asks if the process exists.
+    return true;
+  } catch {
+    return false;
+  }
+}
