@@ -62,6 +62,13 @@ Logic and bug fixes follow TDD:
   the same.
 - No personal data, client names or real paths anywhere, including tests and screenshots.
 
+## Way of working
+
+- Problems and improvements are GitHub issues. Small things, such as a typo, do not need one.
+- One branch and one pull request per issue, with `Closes #N` in the description.
+- Do not merge: the maintainer does it, with the checks passing.
+- Changes add up in `main` until there is enough for a release. Only serious problems are released at once.
+
 ## Commits and pull requests
 
 - Subject in the imperative, up to 72 characters. The body explains why, if it is not obvious.
