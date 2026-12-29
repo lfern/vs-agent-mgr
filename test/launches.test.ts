@@ -28,6 +28,15 @@ test('finds the processes that exist and ignores the rest', async () => {
   }
 });
 
+test('without ps, a process that exists may be the session, and is never a new shell', async () => {
+  const gone = spawn('true');
+  await new Promise((done) => gone.once('exit', done));
+  const processes = await processesOf([process.pid, gone.pid], '/no/such/ps');
+  assert.equal(isRunning(launch('a', process.pid), processes), true);
+  assert.equal(isRunning(launch('b', gone.pid!), processes), false);
+  assert.equal(isNewShell(processes.get(process.pid), 1e9), false);
+});
+
 test('a process with a reused number is not the session', () => {
   const processes = new Map([[1, agent('a')], [2, { age: 5, command: '/usr/bin/other' }]]);
   assert.equal(isRunning(launch('a', 1), processes), true);

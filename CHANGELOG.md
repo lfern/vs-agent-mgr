@@ -5,6 +5,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- On systems without `ps`, a session that was still running could be opened again.
 - A double click on a session could open it twice, with two agents writing to the same conversation.
 
 ## [0.4.1] - 2026-12-29
