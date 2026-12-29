@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { Inbox } from './inbox';
+import { t } from './l10n';
 import { SIGNAL_ENV, USAGE_ENV, type AgentSignal } from './model';
 import { withoutShell } from './shell';
 import type { SessionState } from './signals';
@@ -110,7 +111,7 @@ export class Launcher implements vscode.Disposable {
     if (ownWindow && request.folder === currentWindow()) {
       // VS Code never opens the same folder in two windows.
       void vscode.window.showInformationMessage(
-        `${path.basename(request.folder)} ya está abierto en esta ventana, y VS Code no abre la misma carpeta en dos. La sesión se abre aquí.`,
+        t('{0} is already open in this window, and VS Code does not open the same folder in two. The session opens here.', path.basename(request.folder)),
       );
       ownWindow = false;
     }
@@ -137,7 +138,7 @@ export class Launcher implements vscode.Disposable {
     const launch = await this.readLaunch(signalFile);
     if (!launch) return false;
     if (launch.window) await this.send({ kind: 'show', folder: launch.window, signalFile });
-    else void vscode.window.showInformationMessage('Esa sesión está en otra ventana de VS Code, sin carpeta abierta.');
+    else void vscode.window.showInformationMessage(t('That session is in another VS Code window, with no folder open.'));
     return true;
   }
 
@@ -214,12 +215,12 @@ export class Launcher implements vscode.Disposable {
 
   /** Closes a session of this window so another one can resume it. False if it is still here. */
   private async closeToMove(own: OpenTerminal, folder: string): Promise<boolean> {
-    const move = 'Mover';
+    const move = t('Move');
     const choice = await vscode.window.showWarningMessage(
-      `¿Mover la sesión a la ventana de ${path.basename(folder)}?`,
+      t('Move the session to the window of {0}?', path.basename(folder)),
       {
         modal: true,
-        detail: 'Se cierra aquí y se reanuda allí. La conversación se conserva, pero si el agente está trabajando, se interrumpe.',
+        detail: t('It closes here and resumes there. The conversation is kept, but if the agent is working, it is interrupted.'),
       },
       move,
     );
@@ -228,7 +229,7 @@ export class Launcher implements vscode.Disposable {
     own.terminal.dispose();
     for (let i = 0; i < 50 && isAlive(pid); i++) await new Promise((done) => setTimeout(done, 100));
     if (isAlive(pid)) {
-      void vscode.window.showErrorMessage('La sesión no se ha cerrado, así que no se ha movido.');
+      void vscode.window.showErrorMessage(t('The session did not close, so it was not moved.'));
       return false;
     }
     // The other window must not find it as still running.
@@ -345,9 +346,9 @@ function currentWindow(): string | undefined {
 }
 
 async function askForTrust(): Promise<void> {
-  const manage = 'Gestionar confianza';
+  const manage = t('Manage trust');
   const choice = await vscode.window.showWarningMessage(
-    'Esta carpeta está en modo restringido, sin Git y sin agentes. Si confías en ella, márcala como de confianza y la sesión se abrirá.',
+    t('This folder is in restricted mode, without Git or agents. If you trust it, mark it as trusted and the session will open.'),
     manage,
   );
   if (choice === manage) await vscode.commands.executeCommand('workbench.trust.manage');

@@ -1,14 +1,15 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { t } from './l10n';
 import type { Launcher, OpenSession } from './launcher';
 import type { SessionState, Signals } from './signals';
 import type { RepoTree } from './tree';
 
-const STATES: Record<SessionState, { text: string; icon: string; color?: string; order: number }> = {
-  attention: { text: 'te necesita', icon: 'bell-dot', color: 'charts.yellow', order: 0 },
-  done: { text: 'ha terminado', icon: 'pass-filled', color: 'charts.green', order: 1 },
-  working: { text: 'trabajando', icon: 'loading~spin', order: 2 },
-  idle: { text: '', icon: 'comment-discussion', order: 2 },
+const STATES: Record<SessionState, { text: () => string; icon: string; color?: string; order: number }> = {
+  attention: { text: () => t('needs you'), icon: 'bell-dot', color: 'charts.yellow', order: 0 },
+  done: { text: () => t('finished'), icon: 'pass-filled', color: 'charts.green', order: 1 },
+  working: { text: () => t('working'), icon: 'loading~spin', order: 2 },
+  idle: { text: () => '', icon: 'comment-discussion', order: 2 },
 };
 
 /** Sessions running now, in any window, like the "Open Editors" of the explorer. */
@@ -40,10 +41,10 @@ export class OpenSessionsView implements vscode.TreeDataProvider<OpenSession>, v
     const item = new vscode.TreeItem(this.title(session));
     item.id = session.signalFile;
     item.iconPath = new vscode.ThemeIcon(icon, color ? new vscode.ThemeColor(color) : undefined);
-    item.description = [text, session.cwd && path.basename(session.cwd), !session.here && 'otra ventana'].filter(Boolean).join(' · ');
+    item.description = [text(), session.cwd && path.basename(session.cwd), !session.here && t('another window')].filter(Boolean).join(' · ');
     item.tooltip = [this.title(session), session.cwd].filter(Boolean).join('\n');
     item.contextValue = session.here ? 'open;here' : 'open';
-    item.command = { command: 'agentMgr.goToOpen', title: 'Ir a la sesión', arguments: [session] };
+    item.command = { command: 'agentMgr.goToOpen', title: t('Go to session'), arguments: [session] };
     return item;
   }
 
@@ -53,7 +54,7 @@ export class OpenSessionsView implements vscode.TreeDataProvider<OpenSession>, v
       this.searched.add(sessionId);
       void this.tree.refresh();
     }
-    return known?.title ?? title ?? 'Sesión';
+    return known?.title ?? title ?? t('Session');
   }
 
   dispose(): void {

@@ -1,3 +1,5 @@
+import { t } from './l10n';
+
 export function quote(text: string): string {
   return `'${text.replace(/'/g, `'\\''`)}'`;
 }
@@ -14,7 +16,9 @@ export function withoutShell(command: string): string {
     'while [ $s -ge 145 ] && [ $s -le 148 ]; do fg >/dev/null; s=$?; done',
     '[ $s -eq 0 ] && exit',
     'trap "" TSTP',
-    'printf "\\n\\033[31mEl agente ha terminado con un error (código %s).\\033[0m Pulsa Intro para cerrar." $s',
+    'printf "\\n\\033[31m"',
+    `printf ${quote(t('The agent ended with an error (code {0}).', '%s'))} $s`,
+    `printf "\\033[0m %s" ${quote(t('Press Enter to close.'))}`,
     'read -rs _',
   ].join('; ');
   return `exec bash -mc ${quote(script)}`;

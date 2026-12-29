@@ -47,7 +47,7 @@ test('finds every profile and resumes with the profile of the session', async ()
   mkdirSync(path.join(home, '.claude-empty'));
   const adapter = new ClaudeAdapter(path.join(home, 'settings'), home, { CLAUDE_CONFIG_DIR: path.join(home, '.claude-work') });
   const sessions = (await adapter.listSessions()).sort((x, y) => x.id.localeCompare(y.id));
-  assert.deepEqual(sessions.map((s) => [s.title, s.account.label]), [['uno', 'principal'], ['dos', 'work']]);
+  assert.deepEqual(sessions.map((s) => [s.title, s.account.label]), [['uno', 'main'], ['dos', 'work']]);
   const [a, b] = await Promise.all(sessions.map((s) => adapter.resumeCommand(s)));
   assert.match(a, /^env -u CLAUDE_CONFIG_DIR claude --settings '.+\/settings\/claude-\w+\.json' --resume 'a'$/);
   assert.ok(b.startsWith(`env CLAUDE_CONFIG_DIR='${home}/.claude-work' claude --settings `));
@@ -253,7 +253,7 @@ test('shows only the chosen account', async () => {
   const sessions = [session({ cwd: '/x/a' }), session({ cwd: '/x/b', account: other })];
   const state = { ...EMPTY, account: other.id, projects: [{ id: '1', name: 'A', repos: ['/x/a'] }, { id: '2', name: 'New', repos: [] }] };
   const repos = buildRepos(sessions, await resolveFolders(sessions), state);
-  assert.deepEqual(groupRepos(repos, state, false).map((g) => [g.label, g.repos.map((r) => r.name)]), [['New', []], ['Sin proyecto', ['b']]]);
+  assert.deepEqual(groupRepos(repos, state, false).map((g) => [g.label, g.repos.map((r) => r.name)]), [['New', []], ['No project', ['b']]]);
 });
 
 test('puts pins first, then projects, then the rest', async () => {
@@ -265,7 +265,7 @@ test('puts pins first, then projects, then the rest', async () => {
   };
   const repos = buildRepos(sessions, await resolveFolders(sessions), state);
   const groups = (searching: boolean) => groupRepos(repos, state, searching).map((g) => [g.label, g.repos.map((r) => r.name)]);
-  assert.deepEqual(groups(false), [['Fijados', ['a']], ['P', ['b']], ['Empty', []], ['Sin proyecto', ['c']]]);
+  assert.deepEqual(groups(false), [['Pinned', ['a']], ['P', ['b']], ['Empty', []], ['No project', ['c']]]);
   assert.equal(groups(true).length, 3);
 });
 
@@ -287,7 +287,7 @@ test('the terminal ends with the agent and never goes back to a shell', () => {
     spawnSync('bash', ['-c', `${withoutShell(command)}\necho SHELL`], { input: '\n', encoding: 'utf8' }).stdout;
   assert.equal(run("echo 'it works'"), 'it works\n');
   const failed = run("sh -c 'echo BOOM; exit 3'");
-  assert.match(failed, /^BOOM\n[^]*código 3/);
+  assert.match(failed, /^BOOM\n[^]*code 3/);
   assert.doesNotMatch(failed, /SHELL/);
 });
 
@@ -340,7 +340,7 @@ test('detects the account of a folder with the shell of the user and direnv', as
 
   script('direnv', 'shift 2; exec "$@"');
   shell(':');
-  assert.deepEqual(await detect(), ['default', 'principal']);
+  assert.deepEqual(await detect(), ['default', 'main']);
   shell(`export CLAUDE_CONFIG_DIR='${home}/.claude-work/'`);
   assert.deepEqual(await detect(), ['default', 'work']);
   script('direnv', `shift 2; [ "$PWD" = "${repo}" ] && export CLAUDE_CONFIG_DIR='${home}/.claude-new'; exec "$@"`);

@@ -5,6 +5,7 @@ import { ClaudeAdapter } from './agents/claude/adapter';
 import { Launcher, type OpenSession } from './launcher';
 import { accountsOf, accountsToOffer } from './catalog';
 import { resolveCheckout } from './git';
+import { t, useLanguage } from './l10n';
 import type { Account, AgentAdapter, AgentSession, DetectedAccount } from './model';
 import { OpenSessionsView } from './openSessions';
 import { QuotaMonitor } from './quotaMonitor';
@@ -14,6 +15,7 @@ import { addRepo, moveToProject, openStore, removeRepos, type Store } from './st
 import { RepoTree, type Node } from './tree';
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
+  useLanguage(vscode.env.language, (message, ...args) => vscode.l10n.t(message, ...args));
   const storage = context.globalStorageUri.fsPath;
   const adapters: AgentAdapter[] = [new ClaudeAdapter(path.join(storage, 'settings'))];
 
@@ -42,12 +44,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const openSessions = new OpenSessionsView(launcher, signals, tree);
   const openView = vscode.window.createTreeView('agentMgr.open', { treeDataProvider: openSessions });
   const alertBar = vscode.window.createStatusBarItem('agentMgr.alerts', vscode.StatusBarAlignment.Left, 0);
-  alertBar.name = 'Avisos de agentes';
+  alertBar.name = t('Agent alerts');
   alertBar.command = 'agentMgr.showAlerts';
 
   const describe = async (alert: Alert) => {
     const session = await tree.findSession(alert.sessionId);
-    return { title: session?.title ?? 'Sesión nueva', repo: path.basename(alert.cwd) };
+    return { title: session?.title ?? t('New session'), repo: path.basename(alert.cwd) };
   };
 
   async function announce(alert: Alert): Promise<void> {
@@ -60,11 +62,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     if (!own && !vscode.window.state.focused) return;
 
     const { title, repo } = await describe(alert);
-    const go = 'Ir a la sesión';
+    const go = t('Go to session');
     const choice =
       alert.kind === 'done'
-        ? await vscode.window.showInformationMessage(`${alert.agentLabel} ha terminado en ${repo}: ${title}`, go)
-        : await vscode.window.showWarningMessage(`${alert.agentLabel} te necesita en ${repo}: ${title}`, go);
+        ? await vscode.window.showInformationMessage(t('{0} has finished in {1}: {2}', alert.agentLabel, repo, title), go)
+        : await vscode.window.showWarningMessage(t('{0} needs you in {1}: {2}', alert.agentLabel, repo, title), go);
     if (choice === go) await goTo(alert);
   }
 
@@ -75,7 +77,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   const showAlertCount = () => {
     const count = signals.alerts.length;
-    const text = count === 1 ? '1 sesión espera que la mires' : `${count} sesiones esperan que las mires`;
+    const text = count === 1 ? t('1 session is waiting for you') : t('{0} sessions are waiting for you', count);
     view.badge = count ? { value: count, tooltip: text } : undefined;
     alertBar.text = `$(bell-dot) ${count}`;
     alertBar.tooltip = text;
@@ -88,7 +90,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       (file) => signals.stateOf(file),
       ({ sessionId, title, cwd }) => {
         const known = sessionId ? tree.knownSession(sessionId) : undefined;
-        return known ? `${path.basename(cwd ?? known.cwd)}: ${known.title}` : title ?? 'Sesión';
+        return known ? `${path.basename(cwd ?? known.cwd)}: ${known.title}` : title ?? t('Session');
       },
     );
 
@@ -101,7 +103,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   };
 
   const showAccount = () => {
-    view.description = tree.account ? `cuenta ${tree.account.label}` : undefined;
+    view.description = tree.account ? t('account {0}', tree.account.label) : undefined;
     void quota.showOnly(tree.accountId, tree.account);
   };
 
@@ -114,11 +116,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     });
 
   const whyAccount = (account: Account, { account: found, source }: DetectedAccount) =>
-    account.id !== found?.id ? undefined : source === 'folder' ? 'según su .envrc' : 'tu cuenta por defecto';
+    account.id !== found?.id ? undefined : source === 'folder' ? t('set in its .envrc') : t('your default account');
 
   const accountHelp = ({ source }: DetectedAccount) =>
     source === 'unknown'
-      ? 'No se ha podido saber su cuenta. Si tiene un .envrc, puede que falte "direnv allow".'
+      ? t('Could not find out its account. If it has an .envrc, it may need "direnv allow".')
       : undefined;
 
   const resume = async (node: Node, ownWindow: boolean) => {
@@ -145,12 +147,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   /** VS Code does not let us ask before a tab is closed, so we offer to undo it. */
   async function offerReopen(sessionId: string): Promise<void> {
-    const reopen = 'Reabrir';
-    const choice = await vscode.window.showInformationMessage('Sesión cerrada. La conversación está guardada.', reopen);
+    const reopen = t('Reopen');
+    const choice = await vscode.window.showInformationMessage(t('Session closed. The conversation is saved.'), reopen);
     if (choice !== reopen) return;
     const session = await tree.findSession(sessionId);
     if (session) await resumeSession(session, session.cwd, false);
-    else void vscode.window.showWarningMessage('No se ha encontrado la sesión en el historial.');
+    else void vscode.window.showWarningMessage(t('The session was not found in the history.'));
   }
 
   const newSession = async (node: Node, ownWindow: boolean) => {
@@ -164,7 +166,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         : (
             await vscode.window.showQuickPick(
               accounts.map((a) => ({ label: a.label, description: whyAccount(a, detected), account: a })),
-              { title: `${path.basename(folder)}: ¿con qué cuenta?`, placeHolder: accountHelp(detected) },
+              { title: t('{0}: which account?', path.basename(folder)), placeHolder: accountHelp(detected) },
             )
           )?.account;
     if (account) await startSession(account, folder, ownWindow);
@@ -178,7 +180,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         kind: 'run',
         folder,
         cwd: folder,
-        title: `${path.basename(folder)}: sesión nueva`,
+        title: t('{0}: new session', path.basename(folder)),
         command: await adapter.newSessionCommand(account.id, folder),
         agentId: adapter.id,
       },
@@ -194,8 +196,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const usual = [...parents].sort((a, b) => count(b) - count(a))[0];
     const [picked] =
       (await vscode.window.showOpenDialog({
-        title: 'Añadir repo',
-        openLabel: 'Añadir',
+        title: t('Add repo'),
+        openLabel: t('Add'),
         canSelectFiles: false,
         canSelectFolders: true,
         defaultUri: usual ? vscode.Uri.file(usual) : undefined,
@@ -208,15 +210,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const [first, ...others] = accountsToOffer([], all, detected);
     const rest = [...others, ...all].filter((a, i, list) => a.id !== first?.id && list.findIndex((b) => b.id === a.id) === i);
     const open = (account: Account) => ({
-      label: `$(comment-discussion) Abrir Claude con ${account.label}`,
+      label: `$(comment-discussion) ${t('Open Claude with {0}', account.label)}`,
       description: whyAccount(account, detected),
       account: account as Account | undefined,
     });
-    const onlyAdd = { label: '$(add) Solo añadir a la lista', description: undefined, account: undefined };
+    const onlyAdd = { label: `$(add) ${t('Only add to the list')}`, description: undefined, account: undefined };
     const choice = await vscode.window.showQuickPick(
       [...(first ? [open(first)] : []), ...(known ? [] : [onlyAdd]), ...rest.map(open)],
       {
-        title: known ? `${path.basename(repo)} ya está en la lista` : `${path.basename(repo)}: ¿qué quieres hacer?`,
+        title: known ? t('{0} is already in the list', path.basename(repo)) : t('{0}: what do you want to do?', path.basename(repo)),
         placeHolder: accountHelp(detected),
       },
     );
@@ -233,9 +235,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   const askProjectName = (value = '') =>
     vscode.window.showInputBox({
-      title: 'Nombre del proyecto',
+      title: t('Project name'),
       value,
-      validateInput: (text) => (text.trim() ? undefined : 'Escribe un nombre'),
+      validateInput: (text) => (text.trim() ? undefined : t('Enter a name')),
     });
 
   /** Commands get the clicked node and, with several selected, all of them. */
@@ -246,7 +248,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const commands: Record<string, (node: Node, selected?: Node[]) => unknown> = {
     search: () => {
       const input = vscode.window.createInputBox();
-      input.title = 'Buscar por proyecto, repo o título';
+      input.title = t('Search by project, repo or title');
       input.value = lastQuery;
       input.onDidChangeValue((value) => search((lastQuery = value)));
       input.onDidAccept(() => input.hide());
@@ -274,22 +276,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
     selectAccount: async () => {
       if (!tree.accounts.length) await tree.refresh();
-      const all = { label: 'Todas', id: undefined };
+      const all = { label: t('All'), id: undefined };
       const items = [all, ...tree.accounts.map((a) => ({ label: a.label, id: a.id }))].map((i) => ({
         ...i,
-        description: i.id === tree.account?.id ? 'actual' : undefined,
+        description: i.id === tree.account?.id ? t('current') : undefined,
       }));
-      const choice = await vscode.window.showQuickPick(items, { title: 'Cuenta que quieres ver' });
+      const choice = await vscode.window.showQuickPick(items, { title: t('Account to show') });
       if (choice) await change((s) => void (s.account = choice.id));
     },
     showAlerts: async () => {
       const items = await Promise.all(
         signals.alerts.map(async (alert) => {
           const { title, repo } = await describe(alert);
-          return { label: title, description: repo, detail: alert.kind === 'done' ? 'Ha terminado' : 'Te necesita', alert };
+          return { label: title, description: repo, detail: alert.kind === 'done' ? t('Finished') : t('Needs you'), alert };
         }),
       );
-      const choice = await vscode.window.showQuickPick(items, { title: 'Sesiones que esperan' });
+      const choice = await vscode.window.showQuickPick(items, { title: t('Sessions waiting for you') });
       if (choice) await goTo(choice.alert);
     },
 
@@ -308,11 +310,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     moveToProject: async (node, selected) => {
       const repos = reposOf(node, selected);
       const { projects } = await store.read();
-      const create = { label: '$(new-folder) Nuevo proyecto…', id: 'new' };
-      const none = { label: '$(close) Sin proyecto', id: undefined };
+      const create = { label: `$(new-folder) ${t('New project…')}`, id: 'new' };
+      const none = { label: `$(close) ${t('No project')}`, id: undefined };
       const choice = await vscode.window.showQuickPick(
         [...projects.map((p) => ({ label: p.name, id: p.id })), create, none],
-        { title: 'Mover a proyecto' },
+        { title: t('Move to project') },
       );
       if (!choice) return;
       if (choice !== create) return change((s) => moveToProject(s, repos, choice.id));
@@ -336,10 +338,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     },
     deleteProject: async (node) => {
       if (node.kind !== 'group') return;
-      const remove = 'Borrar proyecto';
+      const remove = t('Delete project');
       const choice = await vscode.window.showWarningMessage(
-        `¿Borrar el proyecto "${node.group.label}"?`,
-        { modal: true, detail: 'Sus repos pasan a "Sin proyecto". No se borra nada del disco.' },
+        t('Delete the project "{0}"?', node.group.label),
+        { modal: true, detail: t('Its repos move to "No project". Nothing is deleted from the disk.') },
         remove,
       );
       if (choice === remove) await change((s) => void (s.projects = s.projects.filter((p) => p.id !== node.group.id)));

@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import type { Account, AgentSession, DetectedAccount } from './model';
 import { resolveCheckout, type Checkout } from './git';
+import { t } from './l10n';
 import type { State } from './store';
 
 /** Sessions of one folder: the repo itself or one of its worktrees. */
@@ -112,11 +113,11 @@ export function groupRepos(repos: Repo[], state: State, searching: boolean): Rep
     .sort((a, b) => (b.repos[0]?.updatedAt ?? 0) - (a.repos[0]?.updatedAt ?? 0));
 
   const groups: RepoGroup[] = [];
-  if (pinned.length) groups.push({ id: 'pinned', label: 'Fijados', kind: 'pinned', repos: pinned });
+  if (pinned.length) groups.push({ id: 'pinned', label: t('Pinned'), kind: 'pinned', repos: pinned });
   groups.push(...projects);
   const unassigned = rest.filter((r) => !projectOf(state, r.path));
   if (unassigned.length) {
-    groups.push({ id: 'unassigned', label: 'Sin proyecto', kind: 'unassigned', repos: unassigned });
+    groups.push({ id: 'unassigned', label: t('No project'), kind: 'unassigned', repos: unassigned });
   }
   return groups;
 }

@@ -1,6 +1,7 @@
 import { readdir, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import * as path from 'node:path';
+import { t } from '../../l10n';
 import type { Account, AgentAdapter, AgentSession, AgentSignal, DetectedAccount, Usage, UsageReading } from '../../model';
 import { quote } from '../../shell';
 import { detectProfile } from './detectProfile';
@@ -121,7 +122,7 @@ export class ClaudeAdapter implements AgentAdapter {
   }
 
   private account(profile: string): Account {
-    const label = path.basename(profile).replace(/^\.claude[.-]?/, '') || 'principal';
+    const label = path.basename(profile).replace(/^\.claude[.-]?/, '') || t('main');
     return { id: `${this.id}:${profile}`, label };
   }
 

@@ -3,7 +3,8 @@
 [English](README.md)
 
 Extensión de VS Code que muestra todos los repos en los que has usado Claude Code, con sus
-sesiones. No hay que configurar rutas: se leen del historial local.
+sesiones. No hay que configurar rutas: se leen del historial local. Está en
+inglés y en español, según el idioma de VS Code.
 
 - **Lista:** repos recientes arriba, con los worktrees dentro de su repo principal.
 - **Añadir repo:** el `+` de la cabecera abre el selector de carpetas, para empezar en un repo donde

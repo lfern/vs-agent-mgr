@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { accountsOf, buildRepos, groupRepos, projectOf, resolveFolders } from './catalog';
 import type { CheckoutSessions, Repo, RepoGroup, SessionEntry } from './catalog';
 import { resolveCheckout, type Checkout } from './git';
+import { locale, t } from './l10n';
 import type { Account, AgentAdapter, AgentSession } from './model';
 import type { Signals } from './signals';
 import { moveToProject, type State, type Store } from './store';
@@ -52,7 +53,7 @@ export class RepoTree implements vscode.TreeDataProvider<Node>, vscode.TreeDragA
     await this.reloadState();
     results.forEach((r, i) => {
       if (r.status === 'rejected') {
-        void vscode.window.showErrorMessage(`No se pudo leer el historial de ${this.adapters[i].label}: ${r.reason}`);
+        void vscode.window.showErrorMessage(t('Could not read the history of {0}: {1}', this.adapters[i].label, String(r.reason)));
       }
     });
   }
@@ -146,7 +147,7 @@ export class RepoTree implements vscode.TreeDataProvider<Node>, vscode.TreeDragA
       item.id = `group:${node.group.id}`;
       item.contextValue = node.group.kind;
       item.iconPath = new vscode.ThemeIcon(node.group.kind === 'pinned' ? 'pinned' : 'folder-library');
-      item.description = node.group.repos.length ? undefined : 'arrastra repos aquí';
+      item.description = node.group.repos.length ? undefined : t('drag repos here');
       return item;
     }
 
@@ -161,7 +162,7 @@ export class RepoTree implements vscode.TreeDataProvider<Node>, vscode.TreeDragA
       item.iconPath = this.alertIcon(entries) ?? new vscode.ThemeIcon('repo');
       const project = pinned ? projectOf(this.state, repo.path)?.name : undefined;
       const accounts = this.accounts.length > 1 && !this.account ? accountsOf(repo).map((a) => a.label) : [];
-      item.description = [accounts.join(' + '), project, entries.length ? ago(repo.updatedAt) : open ? 'sin sesiones' : 'la carpeta ya no existe'].filter(Boolean).join(' · ');
+      item.description = [accounts.join(' + '), project, entries.length ? ago(repo.updatedAt) : open ? t('no sessions') : t('the folder no longer exists')].filter(Boolean).join(' · ');
       item.tooltip = repo.path;
       return item;
     }
@@ -172,7 +173,7 @@ export class RepoTree implements vscode.TreeDataProvider<Node>, vscode.TreeDragA
       item.id = `worktree:${folder}`;
       item.contextValue = `worktree${sessions[0].exists ? ';open' : ''}`;
       item.iconPath = this.alertIcon(sessions) ?? new vscode.ThemeIcon('git-branch');
-      item.description = sessions[0].exists ? 'worktree' : 'worktree borrado';
+      item.description = sessions[0].exists ? 'worktree' : t('deleted worktree');
       item.tooltip = folder;
       return item;
     }
@@ -189,12 +190,12 @@ export class RepoTree implements vscode.TreeDataProvider<Node>, vscode.TreeDragA
     item.tooltip = [
       session.title,
       session.cwd,
-      `Cuenta: ${session.account.label}`,
-      new Date(session.updatedAt).toLocaleString('es-ES'),
-      !exists && 'La carpeta ya no existe: no se puede reanudar.',
-      alert && (alert.kind === 'done' ? 'Ha terminado.' : alert.message ?? 'Necesita tu atención.'),
+      t('Account: {0}', session.account.label),
+      new Date(session.updatedAt).toLocaleString(locale()),
+      !exists && t('The folder no longer exists, so it cannot be resumed.'),
+      alert && (alert.kind === 'done' ? t('It has finished.') : alert.message ?? t('It needs your attention.')),
     ].filter(Boolean).join('\n');
-    if (exists) item.command = { command: 'agentMgr.resume', title: 'Reanudar sesión', arguments: [node] };
+    if (exists) item.command = { command: 'agentMgr.resume', title: t('Resume session'), arguments: [node] };
     return item;
   }
 

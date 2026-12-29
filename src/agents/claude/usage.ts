@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import * as path from 'node:path';
+import { t } from '../../l10n';
 import { UnsupportedError, type Usage } from '../../model';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -26,7 +27,7 @@ export async function queryUsage(profile: string | undefined, cwd: string): Prom
   });
   const answer = JSON.parse(output) as { local_command?: unknown; result?: unknown };
   // An old version could take it for a question to the model, which does spend.
-  if (answer.local_command !== 'usage') throw new UnsupportedError('Esta versión de Claude Code no responde a /usage.');
+  if (answer.local_command !== 'usage') throw new UnsupportedError(t('This version of Claude Code does not answer /usage.'));
   return parseUsageText(String(answer.result), Date.now());
 }
 
@@ -34,10 +35,10 @@ export async function queryUsage(profile: string | undefined, cwd: string): Prom
 export function parseUsageText(text: string, now: number): Usage | undefined {
   const week = readLine(text, /^Current week \(all models\):(.*)$/m, now);
   if (!week) {
-    if (/^Current (week|session)/m.test(text)) throw new Error('No se entiende la respuesta de /usage.');
+    if (/^Current (week|session)/m.test(text)) throw new Error(t('The answer of /usage could not be understood.'));
     return undefined;
   }
-  if (!week.resetsAt) throw new Error('/usage no dice cuándo se reinicia la semana.');
+  if (!week.resetsAt) throw new Error(t('/usage does not say when the week resets.'));
   const fiveHour = readLine(text, /^Current session:(.*)$/m, now);
   return {
     weekPercent: week.percent,

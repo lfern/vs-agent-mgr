@@ -3,15 +3,16 @@
 [Español](README.es.md)
 
 VS Code extension that shows every repo where you have used Claude Code, with its sessions. There are
-no paths to configure: they are read from the local history. The interface is in Spanish only for now.
+no paths to configure: they are read from the local history. It is in English and Spanish, following the
+language of VS Code.
 
 - **List:** recent repos first, with worktrees inside their main repo.
 - **Add a repo:** the `+` in the header opens the folder picker, to start in a repo where you have not
   used Claude yet, or just to add it to the list. Right-click to remove it, while it has no sessions.
 - **Search:** by project, repo and title.
 - **Projects:** your own groups of repos, whatever folder they are in. Drag a repo or use
-  "Mover a proyecto…". You can also pin repos to the top.
-- **Accounts:** choose one to see only its projects, repos and sessions, or "Todas" for all. Each
+  "Move to project…". You can also pin repos to the top.
+- **Accounts:** choose one to see only its projects, repos and sessions, or "All". Each
   `~/.claude*` folder with history is an account.
   A new session uses the account set in the repo's `.envrc` (direnv, `CLAUDE_CONFIG_DIR`). Without it,
   the one already used in the repo or, if the repo is new, it suggests the one of your shell. It asks

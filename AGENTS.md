@@ -54,7 +54,9 @@ Logic and bug fixes follow TDD:
 ## Language and privacy
 
 - Code, comments, commits, pull requests and the changelog are in English.
-- The interface text is in Spanish for now. `README.md` (English) and `README.es.md` (Spanish) must say
+- Interface text is written in English with `t()` (`src/l10n.ts`), or in `package.nls.json` for the
+  manifest. Add its Spanish translation in the same change: `l10n/bundle.l10n.es.json` or
+  `package.nls.es.json`. A test fails if one is missing. `README.md` (English) and `README.es.md` (Spanish) must say
   the same.
 - No personal data, client names or real paths anywhere, including tests and screenshots.
 

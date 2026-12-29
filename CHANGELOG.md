@@ -2,6 +2,14 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.0] - 2026-12-29
+
+### Added
+- The interface is now in English, and in Spanish if VS Code is in Spanish. Before, it was only in Spanish.
+
+### Changed
+- Dates and times follow the language of VS Code.
+
 ## [0.3.0] - 2026-12-29
 
 ### Added

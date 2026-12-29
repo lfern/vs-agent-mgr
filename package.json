@@ -1,8 +1,8 @@
 {
   "name": "vs-agent-mgr",
   "displayName": "Agent Session Manager",
-  "description": "All your Claude Code sessions, grouped by repo and worktree: resume them, start new ones, get alerts and watch your quota. Interface in Spanish.",
-  "version": "0.3.0",
+  "description": "All your Claude Code sessions, grouped by repo and worktree: resume them, start new ones, get alerts and watch your quota.",
+  "version": "0.4.0",
   "publisher": "lfern",
   "private": true,
   "license": "MIT",
@@ -45,13 +45,14 @@
   ],
   "icon": "media/icon.png",
   "main": "./out/src/extension.js",
+  "l10n": "./l10n",
   "activationEvents": [
     "onStartupFinished"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "La lista funciona siempre; las sesiones solo se abren en carpetas de confianza."
+      "description": "%untrusted%"
     },
     "virtualWorkspaces": false
   },
@@ -69,14 +70,14 @@
       "agentMgr": [
         {
           "id": "agentMgr.open",
-          "name": "Sesiones abiertas",
+          "name": "%view.open%",
           "icon": "media/icon.svg",
           "initialSize": 1
         },
         {
           "initialSize": 3,
           "id": "agentMgr.repos",
-          "name": "Repos",
+          "name": "%view.repos%",
           "icon": "media/icon.svg"
         }
       ]
@@ -84,111 +85,111 @@
     "viewsWelcome": [
       {
         "view": "agentMgr.open",
-        "contents": "No hay sesiones abiertas."
+        "contents": "%welcome.open%"
       },
       {
         "view": "agentMgr.repos",
-        "contents": "No hay sesiones que mostrar.\n[Añadir repo…](command:agentMgr.addRepo)"
+        "contents": "%welcome.repos%"
       }
     ],
     "commands": [
       {
         "command": "agentMgr.search",
-        "title": "Buscar",
+        "title": "%command.search%",
         "category": "Agent Session Manager",
         "icon": "$(search)"
       },
       {
         "command": "agentMgr.clearSearch",
-        "title": "Quitar búsqueda",
+        "title": "%command.clearSearch%",
         "category": "Agent Session Manager",
         "icon": "$(clear-all)"
       },
       {
         "command": "agentMgr.refresh",
-        "title": "Actualizar",
+        "title": "%command.refresh%",
         "category": "Agent Session Manager",
         "icon": "$(refresh)"
       },
       {
         "command": "agentMgr.showAutomated",
-        "title": "Mostrar sesiones automáticas",
+        "title": "%command.showAutomated%",
         "category": "Agent Session Manager"
       },
       {
         "command": "agentMgr.hideAutomated",
-        "title": "Ocultar sesiones automáticas",
+        "title": "%command.hideAutomated%",
         "category": "Agent Session Manager"
       },
       {
         "command": "agentMgr.showAlerts",
-        "title": "Ver sesiones que esperan",
+        "title": "%command.showAlerts%",
         "category": "Agent Session Manager"
       },
       {
         "command": "agentMgr.addRepo",
-        "title": "Añadir repo…",
+        "title": "%command.addRepo%",
         "category": "Agent Session Manager",
         "icon": "$(add)"
       },
       {
         "command": "agentMgr.removeRepo",
-        "title": "Quitar de la lista (no toca el disco)"
+        "title": "%command.removeRepo%"
       },
       {
         "command": "agentMgr.newProject",
-        "title": "Nuevo proyecto…",
+        "title": "%command.newProject%",
         "category": "Agent Session Manager",
         "icon": "$(new-folder)"
       },
       {
         "command": "agentMgr.resume",
-        "title": "Reanudar sesión"
+        "title": "%command.resume%"
       },
       {
         "command": "agentMgr.newSession",
-        "title": "Nueva sesión",
+        "title": "%command.newSession%",
         "icon": "$(add)"
       },
       {
         "command": "agentMgr.pin",
-        "title": "Fijar arriba",
+        "title": "%command.pin%",
         "icon": "$(pin)"
       },
       {
         "command": "agentMgr.unpin",
-        "title": "Dejar de fijar",
+        "title": "%command.unpin%",
         "icon": "$(pinned)"
       },
       {
         "command": "agentMgr.moveToProject",
-        "title": "Mover a proyecto…"
+        "title": "%command.moveToProject%"
       },
       {
         "command": "agentMgr.renameProject",
-        "title": "Renombrar proyecto…"
+        "title": "%command.renameProject%"
       },
       {
         "command": "agentMgr.deleteProject",
-        "title": "Borrar proyecto (no toca los repos)"
+        "title": "%command.deleteProject%"
       },
       {
         "command": "agentMgr.selectAccount",
-        "title": "Elegir cuenta…",
+        "title": "%command.selectAccount%",
         "category": "Agent Session Manager",
         "icon": "$(account)"
       },
       {
         "command": "agentMgr.resumeInWindow",
-        "title": "Abrir en ventana nueva"
+        "title": "%command.resumeInWindow%"
       },
       {
         "command": "agentMgr.newSessionInWindow",
-        "title": "Nueva sesión en ventana nueva"
+        "title": "%command.newSessionInWindow%"
       },
       {
         "command": "agentMgr.closeOpen",
-        "title": "Cerrar sesión",
+        "title": "%command.closeOpen%",
         "icon": "$(close)"
       }
     ],
@@ -362,33 +363,33 @@
         "agentMgr.sound": {
           "type": "boolean",
           "default": false,
-          "description": "Sonido cuando una sesión termina o te necesita. Déjalo desactivado si ya tienes hooks de Claude Code que suenan."
+          "description": "%setting.sound%"
         },
         "agentMgr.quota.alerts": {
           "type": "boolean",
           "default": true,
-          "description": "Avisar de la cuota: ventana de 5 h y semana al 80% y al 95%, ritmo de la semana y presupuesto de hoy."
+          "description": "%setting.quota.alerts%"
         },
         "agentMgr.quota.warn": {
           "type": "number",
           "default": 0.8,
-          "description": "Primer aviso: parte del presupuesto de hoy ya gastada."
+          "description": "%setting.quota.warn%"
         },
         "agentMgr.quota.limit": {
           "type": "number",
           "default": 1,
-          "description": "Segundo aviso."
+          "description": "%setting.quota.limit%"
         },
         "agentMgr.quota.excess": {
           "type": "number",
           "default": 1.2,
-          "description": "Por encima de esta parte, la barra se pone roja y el aviso se repite."
+          "description": "%setting.quota.excess%"
         },
         "agentMgr.quota.repeatMinutes": {
           "type": "number",
           "default": 15,
           "minimum": 1,
-          "description": "Cada cuántos minutos se repite el aviso por encima de `excess`."
+          "description": "%setting.quota.repeatMinutes%"
         }
       }
     }

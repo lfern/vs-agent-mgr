@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { Inbox } from './inbox';
+import { locale, t } from './l10n';
 import { UnsupportedError, type Account, type AgentAdapter } from './model';
 import {
   addReading, addUsage, budgetOf, elapsedOf, extendToday, fiveHourOf, highLevel, isFresh, isOverPace, takeWarnings,
@@ -88,6 +89,7 @@ export class QuotaMonitor implements vscode.Disposable {
     let isDue = false;
     await this.file.update((quotas) => {
       const quota = (quotas[id] ??= { label, sessions: {} });
+      quota.label = label; // It depends on the language.
       isDue = Date.now() - (quota.askedAt ?? 0) >= ASK_EVERY;
       if (isDue) quota.askedAt = Date.now();
     });
@@ -130,10 +132,10 @@ export class QuotaMonitor implements vscode.Disposable {
   }
 
   private async warn(id: string, label: string, warning: Warning): Promise<void> {
-    const extend = '+5 puntos hoy';
-    const snooze = 'Silenciar 1 h';
+    const extend = t('+5 points today');
+    const snooze = t('Mute for 1 h');
     const actions = warning.kind === 'today' ? [extend, snooze] : warning.kind === 'pace' ? [snooze] : [];
-    const choice = await vscode.window.showWarningMessage(`Cuota de ${label}: ${warningText(warning)}`, ...actions);
+    const choice = await vscode.window.showWarningMessage(t('Quota of {0}: {1}', label, warningText(warning)), ...actions);
     if (choice === extend) await this.extend(id, 5);
     if (choice === snooze) await this.snooze(id, 1);
   }
@@ -146,7 +148,7 @@ export class QuotaMonitor implements vscode.Disposable {
       let item = this.items.get(id);
       if (!item) {
         item = vscode.window.createStatusBarItem(`agentMgr.quota.${id}`, vscode.StatusBarAlignment.Right, 50);
-        item.name = `Cuota (${quota.label})`;
+        item.name = t('Quota ({0})', quota.label);
         item.command = 'agentMgr.selectAccount';
         this.items.set(id, item);
       }
@@ -169,8 +171,8 @@ function renderItem(item: vscode.StatusBarItem, id: string, quota: AccountQuota,
   const fresh = isFresh(quota, now);
   const parts = [
     fiveHour !== undefined && `5h ${percent(fiveHour)}`,
-    weekPercent === undefined ? 'sin datos' : `7d ${percent(weekPercent)}${fresh ? '' : ' $(history)'}`,
-    budget && `hoy ${budgetText(budget)}`,
+    weekPercent === undefined ? t('no data') : `7d ${percent(weekPercent)}${fresh ? '' : ' $(history)'}`,
+    budget && t('today {0}', budgetText(budget)),
   ].filter(Boolean);
   item.text = `$(dashboard) ${quota.label} ${parts.join(' · ')}`;
 
@@ -184,23 +186,27 @@ function renderItem(item: vscode.StatusBarItem, id: string, quota: AccountQuota,
   tooltip.isTrusted = { enabledCommands: ['agentMgr.extendQuota', 'agentMgr.snoozeQuota'] };
   const link = (text: string, command: string) =>
     `[${text}](command:${command}?${encodeURIComponent(JSON.stringify([id]))})`;
-  const lines = [`**Cuenta ${quota.label}**`];
+  const lines = [`**${t('Account {0}', quota.label)}**`];
   if (fiveHour !== undefined) {
-    const reset = quota.fiveHourResetsAt ? `, se reinicia a las ${clock(quota.fiveHourResetsAt)}` : '';
-    lines.push(`Ventana de 5 h: ${percent(fiveHour)}${reset}`);
+    lines.push(
+      quota.fiveHourResetsAt
+        ? t('5-hour window: {0}, resets at {1}', percent(fiveHour), clock(quota.fiveHourResetsAt))
+        : t('5-hour window: {0}', percent(fiveHour)),
+    );
   }
   if (weekPercent !== undefined) {
-    lines.push(`Semana: ${percent(weekPercent)}, se reinicia el ${new Date(quota.weekResetsAt!).toLocaleString('es-ES')}`);
-    if (fresh) lines.push(`Ha pasado el ${percent(elapsedOf(quota, now))} de la semana`);
+    lines.push(t('Week: {0}, resets on {1}', percent(weekPercent), new Date(quota.weekResetsAt!).toLocaleString(locale())));
+    if (fresh) lines.push(t('{0} of the week has passed', percent(elapsedOf(quota, now))));
   }
-  if (budget) lines.push(`Hoy: ${budgetText(budget)} puntos de la cuota semanal`);
-  lines.push(quota.readAt ? `Último dato: ${ago(quota.readAt, now)}` : 'Aún no hay datos de esta cuenta.');
-  if (error) lines.push('No se ha podido preguntar a Claude Code:');
-  if ((quota.snoozedUntil ?? 0) > now) lines.push(`Avisos de hoy y de ritmo en silencio hasta las ${clock(quota.snoozedUntil!)}`);
-  if (budget) lines.push(`${link('+5 puntos hoy', 'agentMgr.extendQuota')} · ${link('Silenciar 1 h', 'agentMgr.snoozeQuota')}`);
+  if (budget) lines.push(t('Today: {0} points of the weekly quota', budgetText(budget)));
+  lines.push(quota.readAt ? t('Last reading: {0}', ago(quota.readAt, now)) : t('There is no data for this account yet.'));
+  const failed = t('Could not ask Claude Code:');
+  if (error) lines.push(failed);
+  if ((quota.snoozedUntil ?? 0) > now) lines.push(t('Today and pace warnings muted until {0}', clock(quota.snoozedUntil!)));
+  if (budget) lines.push(`${link(t('+5 points today'), 'agentMgr.extendQuota')} · ${link(t('Mute for 1 h'), 'agentMgr.snoozeQuota')}`);
   for (const line of lines) {
     tooltip.appendMarkdown(`${line}\n\n`);
-    if (error && line.startsWith('No se ha podido')) tooltip.appendText(`${error}\n\n`);
+    if (error && line === failed) tooltip.appendText(`${error}\n\n`);
   }
   item.tooltip = tooltip;
 }
@@ -208,20 +214,22 @@ function renderItem(item: vscode.StatusBarItem, id: string, quota: AccountQuota,
 function warningText(warning: Warning): string {
   switch (warning.kind) {
     case 'fiveHour':
-      return `llevas el ${percent(warning.percent)} de la ventana de 5 h. Se reinicia a las ${clock(warning.resetsAt)}.`;
+      return t('you have used {0} of the 5-hour window. It resets at {1}.', percent(warning.percent), clock(warning.resetsAt));
     case 'week':
-      return `llevas el ${percent(warning.percent)} de la semana. Se reinicia el ${new Date(warning.resetsAt).toLocaleString('es-ES')}.`;
+      return t('you have used {0} of the week. It resets on {1}.', percent(warning.percent), new Date(warning.resetsAt).toLocaleString(locale()));
     case 'pace':
-      return `vas demasiado rápido: llevas el ${percent(warning.percent)} y ha pasado el ${percent(warning.elapsed)} de la semana.`;
+      return t('you are going too fast: you have used {0} and {1} of the week has passed.', percent(warning.percent), percent(warning.elapsed));
     case 'today':
-      return `hoy llevas el ${percent(warning.budget.ratio * 100)} del presupuesto del día (${budgetText(warning.budget)}).`;
+      return t('you have used {0} of today\'s budget ({1}).', percent(warning.budget.ratio * 100), budgetText(warning.budget));
   }
 }
 
 const percent = (n: number) => `${Math.round(n)}%`;
-const clock = (time: number) => new Date(time).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-const budgetText = (b: Budget) =>
-  `${Math.round(b.spent)}/${Math.round(b.total)}${b.since ? ` desde las ${clock(b.since)}` : ''}`;
+const clock = (time: number) => new Date(time).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+const budgetText = (b: Budget) => {
+  const points = `${Math.round(b.spent)}/${Math.round(b.total)}`;
+  return b.since ? t('{0} since {1}', points, clock(b.since)) : points;
+};
 const config = () => vscode.workspace.getConfiguration('agentMgr.quota');
 
 function limits(): Limits {
