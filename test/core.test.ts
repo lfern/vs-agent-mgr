@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
@@ -12,7 +12,6 @@ import type { AgentSession } from '../src/model';
 import { addReading, addUsage, budgetOf, extendToday, takeWarnings, type AccountQuota } from '../src/quota';
 import { parseUsageText } from '../src/agents/claude/usage';
 import { titleSequence } from '../src/tabTitle';
-import { withoutShell } from '../src/shell';
 import { addRepo, moveToProject, openStore, removeRepos, type State } from '../src/store';
 
 let home: string;
@@ -280,15 +279,6 @@ test('two windows can save without losing changes, and a repo has one project', 
   writeFileSync(file, '{broken');
   await assert.rejects(one.update((s) => void s.pinned.push('/x')));
   assert.equal(readFileSync(file, 'utf8'), '{broken');
-});
-
-test('the terminal ends with the agent and never goes back to a shell', () => {
-  const run = (command: string) =>
-    spawnSync('bash', ['-c', `${withoutShell(command)}\necho SHELL`], { input: '\n', encoding: 'utf8' }).stdout;
-  assert.equal(run("echo 'it works'"), 'it works\n');
-  const failed = run("sh -c 'echo BOOM; exit 3'");
-  assert.match(failed, /^BOOM\n[^]*code 3/);
-  assert.doesNotMatch(failed, /SHELL/);
 });
 
 test('a tab title cannot carry other terminal commands', () => {

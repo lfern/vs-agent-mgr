@@ -69,6 +69,7 @@ interface OpenTerminal extends Launch {
 export class Launcher implements vscode.Disposable {
   private readonly requests: Inbox;
   private readonly launches: Inbox;
+  private readonly ticketDir: string;
   private open: OpenTerminal[] = [];
   private readonly closing = new Set<vscode.Terminal>();
   private readonly changed = new vscode.EventEmitter<void>();
@@ -86,6 +87,7 @@ export class Launcher implements vscode.Disposable {
     private readonly onClosedByUser: (sessionId: string) => void,
   ) {
     this.requests = new Inbox(path.join(storage, 'requests'), 10 * MINUTE);
+    this.ticketDir = path.join(storage, 'tickets');
     this.launches = new Inbox(path.join(storage, 'launches'), 7 * 24 * 60 * MINUTE);
   }
 
@@ -278,20 +280,24 @@ export class Launcher implements vscode.Disposable {
 
     const name = `${request.agentId}-${randomUUID()}.json`;
     const signalFile = path.join(this.signalDir, name);
+    const { sessionId, title, cwd } = request;
+    const ticket = path.join(this.ticketDir, name);
+    await writeJson(ticket, {});
+    const command = withoutShell(request.command, ticket);
     const terminal = vscode.window.createTerminal({
+      // Run by the shell, not typed in it, so the command is never seen.
+      shellPath: process.env.SHELL || 'bash',
+      shellArgs: ['-ic', command],
       // Without a name: with one, VS Code ignores the titles that the agent and we set.
       cwd: request.cwd,
       env: { [SIGNAL_ENV]: signalFile, [USAGE_ENV]: path.join(this.usageDir, name) },
       iconPath: new vscode.ThemeIcon('comment-discussion'),
       location: vscode.TerminalLocation.Editor,
     });
-    const { sessionId, title, cwd } = request;
-    const command = withoutShell(request.command);
     const own: OpenTerminal = { terminal, window: currentWindow(), command, signalFile, sessionId, title, cwd };
     this.open.push(own);
     this.changed.fire();
     terminal.show();
-    terminal.sendText(command);
 
     own.pid = await terminal.processId;
     await this.save(own);

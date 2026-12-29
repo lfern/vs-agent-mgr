@@ -10,6 +10,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   repo, worktree or session.
 
 ### Changed
+- The command that starts the agent is no longer shown in the terminal.
 - Dates and times follow the language of VS Code.
 
 ## [0.3.0] - 2026-12-29
