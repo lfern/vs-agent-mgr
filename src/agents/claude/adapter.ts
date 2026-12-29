@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { t } from '../../l10n';
 import type { Account, AgentAdapter, AgentSession, AgentSignal, DetectedAccount, Usage, UsageReading } from '../../model';
 import { quote } from '../../shell';
-import { detectProfile } from './detectProfile';
+import { ProfileDetector } from './detectProfile';
 import { parseHookEvent, parseStatusLine } from './events';
 import { writeLaunchSettings } from './launchSettings';
 import { queryUsage } from './usage';
@@ -16,6 +16,7 @@ export class ClaudeAdapter implements AgentAdapter {
   readonly id = 'claude';
   readonly label = 'Claude';
 
+  private readonly detector: ProfileDetector;
   private cache = new Map<string, { size: number; mtimeMs: number; info: TranscriptInfo | undefined }>();
 
   /** @param settingsDir where to write the settings passed to the sessions we start. */
@@ -23,7 +24,13 @@ export class ClaudeAdapter implements AgentAdapter {
     private readonly settingsDir: string,
     private readonly home = homedir(),
     private readonly env: NodeJS.ProcessEnv = process.env,
-  ) {}
+  ) {
+    this.detector = new ProfileDetector(env);
+  }
+
+  async prepare(): Promise<void> {
+    await this.detector.prepare();
+  }
 
   async listSessions(): Promise<AgentSession[]> {
     const files: { account: Account; file: string }[] = [];
@@ -84,7 +91,7 @@ export class ClaudeAdapter implements AgentAdapter {
   }
 
   async detectAccount(folder: string): Promise<DetectedAccount> {
-    const { profile, source } = await detectProfile(folder, this.env);
+    const { profile, source } = await this.detector.detect(folder);
     if (source === 'unknown') return { source };
     const dir = path.resolve(folder, profile ?? path.join(this.home, '.claude'));
     // The same profile may be known by another path.

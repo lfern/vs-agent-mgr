@@ -79,4 +79,5 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   await tree.reloadState();
   void sessions.offerRestore();
   await quota.start();
+  for (const adapter of adapters) void adapter.prepare();
 }
