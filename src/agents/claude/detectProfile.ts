@@ -14,6 +14,7 @@ type Env = NodeJS.ProcessEnv;
 /** Finds out which profile Claude would use in a folder. */
 export class ProfileDetector {
   private shell?: Promise<Env | undefined>;
+  private reading = false;
 
   constructor(private readonly env: Env) {}
 
@@ -22,10 +23,10 @@ export class ProfileDetector {
    * loads an `.envrc` that the user has not allowed.
    */
   async detect(folder: string): Promise<DetectedProfile> {
-    const known = this.shell;
+    const isOld = this.shell && !this.reading;
     const shell = await this.prepare();
     // The user may have changed it since: the next time will know.
-    if (known) this.refresh();
+    if (isOld) this.refresh();
     if (!shell) return { source: 'unknown' };
 
     const output = await run('sh', ['-c', ASK_DIRENV], withoutProfile(shell), folder).catch(() => FAILED);
@@ -45,6 +46,7 @@ export class ProfileDetector {
   }
 
   private refresh(): void {
+    if (this.reading) return;
     void this.readShell().then((env) => {
       if (env) this.shell = Promise.resolve(env);
     });
@@ -52,9 +54,11 @@ export class ProfileDetector {
 
   /** What the user has in a new terminal. Nothing if it fails. */
   private async readShell(): Promise<Env | undefined> {
+    this.reading = true;
     // What this window inherited must not pass for the user's default.
     const output = await run(this.env.SHELL || 'bash', ['-ic', `exec sh -c 'printf "${MARK}"; env -0'`], withoutProfile(this.env))
-      .catch(() => '');
+      .catch(() => '')
+      .finally(() => (this.reading = false));
     const start = output.lastIndexOf(MARK);
     if (start < 0) return undefined;
     const variables = output.slice(start + MARK.length).split('\0').filter(Boolean);

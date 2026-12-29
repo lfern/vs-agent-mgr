@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
@@ -16,7 +16,7 @@ const script = (name: string, text: string) => {
 /** A shell that sets a profile, and is slow from its second start. */
 const shell = (profile: string) => script('shell', `
   [ -e "${dir}/started" ] && sleep 1 && touch "${dir}/slow-done"
-  touch "${dir}/started"
+  echo x >> "${dir}/started"
   export CLAUDE_CONFIG_DIR='${profile}' ONLY_IN_SHELL=yes
   shift; exec sh -c "$1"`);
 
@@ -52,6 +52,17 @@ test('learns a change in the shell of the user for the next time', async () => {
   }
   assert.equal(profiles[0], '/usual');
   assert.equal(profiles.at(-1), '/new');
+});
+
+test('does not start several shells at the same time', async () => {
+  await Promise.all([detector.prepare(), detector.detect(repo), detector.detect(repo)]);
+  await Promise.all([detector.detect(repo), detector.detect(repo)]);
+  await detector.detect(repo);
+  // Time for all of them to start.
+  await new Promise((done) => setTimeout(done, 300));
+  assert.equal(readFileSync(path.join(dir, 'started'), 'utf8'), 'x\n', 'the second one is still sleeping');
+  await new Promise((done) => setTimeout(done, 1500));
+  assert.equal(readFileSync(path.join(dir, 'started'), 'utf8'), 'x\nx\n');
 });
 
 test('a folder that does not exist has no known profile', async () => {
