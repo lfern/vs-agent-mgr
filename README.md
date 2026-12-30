@@ -25,8 +25,8 @@ language of VS Code.
   Claude; if Claude fails, the error stays visible until you press Enter.
 - **Open sessions:** those running in this or another window, with their state. The ones waiting for
   you go first. Click one to go to it. The one in the tab you are looking at is selected.
-- **Terminal:** open a normal terminal where an agent is working, with the button of an open session or by
-  right-clicking a session, worktree or repo.
+- **Terminal:** open a normal terminal where an agent is working, with the button of an open session or of
+  its tab, or by right-clicking a session, worktree or repo.
 - **Alerts:** when a session opened from here finishes (⭐) or needs you (🔔), you get a notification, a
   counter on the icon and a mark in the lists and on its tab, until you look at it.
 - **Quota:** the status bar shows the 5-hour window, the week and what you have spent today, and warns

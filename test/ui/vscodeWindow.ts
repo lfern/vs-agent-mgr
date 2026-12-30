@@ -70,6 +70,16 @@ export class VscodeWindow {
     return this.page.locator('.tabs-container .terminal-tab', { hasText: title });
   }
 
+  /** A button at the right of the tabs. */
+  tabsButton(name: string): Locator {
+    return this.page.locator('.editor-actions').getByLabel(name);
+  }
+
+  /** All the text of the panel, where normal terminals open. */
+  panel(): Promise<string> {
+    return this.page.locator('.part.panel').innerText();
+  }
+
   /** Waits for this session to be the only one selected in the list of the open ones. */
   async expectSelected(title: string): Promise<void> {
     const selected = this.page.locator('.sidebar .pane').nth(0).locator('.monaco-list-row.selected');

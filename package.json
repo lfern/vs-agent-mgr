@@ -196,9 +196,21 @@
         "command": "agentMgr.openShell",
         "title": "%command.openShell%",
         "icon": "$(terminal)"
+      },
+      {
+        "command": "agentMgr.openShellOfTab",
+        "title": "%command.openShell%",
+        "icon": "$(terminal)"
       }
     ],
     "menus": {
+      "editor/title": [
+        {
+          "command": "agentMgr.openShellOfTab",
+          "when": "agentMgr.sessionInFront && activeEditor == terminalEditor",
+          "group": "navigation"
+        }
+      ],
       "view/title": [
         {
           "command": "agentMgr.addRepo",
@@ -377,6 +389,10 @@
         },
         {
           "command": "agentMgr.openShell",
+          "when": "false"
+        },
+        {
+          "command": "agentMgr.openShellOfTab",
           "when": "false"
         }
       ]
