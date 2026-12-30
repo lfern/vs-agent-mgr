@@ -50,6 +50,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     view.description = tree.account ? t('account {0}', tree.account.label) : undefined;
     void quota.showOnly(tree.accountId, tree.account);
   };
+  const showTabButton = () =>
+    void vscode.commands.executeCommand('setContext', 'agentMgr.sessionInFront', !!launcher.activeSession());
   const { registerCommand } = vscode.commands;
 
   context.subscriptions.push(
@@ -64,6 +66,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     registerCommand('agentMgr.goToOpen', ({ signalFile }: OpenSession) => alerts.goTo(signalFile)),
     registerCommand('agentMgr.closeOpen', ({ signalFile }: OpenSession) => launcher.close(signalFile)),
     registerCommand('agentMgr.openShell', (target: OpenSession | Node) => openShell(target, launcher)),
+    registerCommand('agentMgr.openShellOfTab', () => {
+      const session = launcher.activeSession();
+      return session && openShell(session, launcher);
+    }),
+    launcher.onDidChangeActive(showTabButton),
     // Links in the quota tooltip.
     registerCommand('agentMgr.extendQuota', (account: string) => quota.extend(account, 5)),
     registerCommand('agentMgr.snoozeQuota', (account: string) => quota.snooze(account, 1)),
@@ -75,6 +82,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // The launcher first: signals need to know which terminals belong to this window.
   await launcher.start();
   openSessions.selectActive();
+  showTabButton();
   await signals.start();
   await tree.reloadState();
   void sessions.offerRestore();

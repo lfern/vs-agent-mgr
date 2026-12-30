@@ -6,6 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - The session of the tab in front is selected in the list of open sessions.
+- Button in the tab of a session to open a terminal where its agent is working.
 
 ## [0.4.2] - 2026-12-29
 

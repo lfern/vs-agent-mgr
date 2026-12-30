@@ -96,6 +96,20 @@ test('the session of the active tab is selected in the list', async () => {
   await window.expectSelected('Retry failed');
 });
 
+test('a terminal can be opened from the tab of a session', async () => {
+  const button = window.tabsButton('Open a terminal here');
+  assert.equal(await button.count(), 0);
+  await openTwoSessions();
+  await button.click();
+  await until('it opens in the folder of the session', async () => (await window.panel()).includes('payments-api'));
+  // The focus is now in the panel, but the tab in front is the same.
+  await window.expectSelected('Retry failed');
+  assert.equal(await button.count(), 1);
+
+  await window.page.locator('.tabs-container .tab', { hasText: 'Welcome' }).click();
+  await button.waitFor({ state: 'detached' });
+});
+
 test('sessions survive a reload of the window', async () => {
   await openTwoSessions();
   await window.reload();
