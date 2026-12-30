@@ -28,6 +28,11 @@ export class VscodeWindow {
     await this.page.mouse.move(700, 600);
   }
 
+  /** All the text of the side bar. */
+  sidebar(): Promise<string> {
+    return this.page.locator('.sidebar').innerText();
+  }
+
   session(title: string): Locator {
     return this.repos.filter({ hasText: title }).first();
   }
@@ -36,19 +41,38 @@ export class VscodeWindow {
     return this.openSessions.filter({ hasText: title }).first();
   }
 
-  /** Titles of the tabs, without the one that VS Code opens to greet. */
-  async tabs(): Promise<string[]> {
-    const titles = await this.page.locator('.tabs-container .tab .label-name').allInnerTexts();
-    return titles.filter((title) => title !== 'Welcome');
+  /** Chooses in the menu of a session. */
+  async choose(title: string, option: string): Promise<void> {
+    await this.session(title).click({ button: 'right' });
+    const item = this.page.locator('.monaco-menu .action-item', { hasText: option }).first();
+    await item.waitFor();
+    // VS Code ignores the clicks in a menu that has just opened.
+    await until(`the menu closes after choosing "${option}"`, async () => {
+      if (await item.isVisible()) await item.click({ timeout: 1000 });
+      return !(await item.isVisible());
+    });
   }
 
-  /** Waits for this number of tabs and of sessions in the list of the open ones. */
-  async expectOpen(count: number): Promise<void> {
+  /** The window that opens after doing something in this one. */
+  async nextWindow(action: () => Promise<void>): Promise<VscodeWindow> {
+    const [page] = await Promise.all([this.page.waitForEvent('popup'), action()]);
+    const next = new VscodeWindow(page);
+    await next.showSessions();
+    return next;
+  }
+
+  /** Titles of the terminal tabs: VS Code also opens one to greet. */
+  tabs(): Promise<string[]> {
+    return this.page.locator('.tabs-container .terminal-tab .label-name').allInnerTexts();
+  }
+
+  /** Waits for this number of tabs, and to see them in the list of open sessions with those of other windows. */
+  async expectOpen(count: number, elsewhere = 0): Promise<void> {
     let seen = '';
     const check = async () => {
       const [tabs, sessions] = [await this.tabs(), await this.openSessions.allInnerTexts()];
       seen = `tabs: ${tabs.join(', ')}; sessions: ${sessions.join(', ').replace(/\s+/g, ' ')}`;
-      return tabs.length === count && sessions.length === count;
+      return tabs.length === count && sessions.length === count + elsewhere;
     };
     await until(`${count} open sessions`, check).catch((error: Error) => {
       throw new Error(`${error.message}. Seen: ${seen}`);
@@ -59,6 +83,11 @@ export class VscodeWindow {
   async answer(message: string, button: string): Promise<void> {
     const toast = this.page.locator('.notifications-toasts .notification-list-item', { hasText: message });
     await toast.locator('.monaco-button', { hasText: button }).click();
+  }
+
+  /** Presses a button of a dialog. */
+  async confirm(button: string): Promise<void> {
+    await this.page.locator('.monaco-dialog-box .monaco-button', { hasText: button }).click();
   }
 
   private get repos(): Locator {

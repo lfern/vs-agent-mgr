@@ -6,7 +6,7 @@ import { after, afterEach, before, beforeEach, test } from 'node:test';
 import { chromium, type Browser } from 'playwright-core';
 import { DemoHome } from './demoHome';
 import { until } from './until';
-import { installVscode, VscodeServer } from './vscodeServer';
+import { installVscode, TRANSLATIONS_URL, translationsFor, VscodeServer } from './vscodeServer';
 import { VscodeWindow } from './vscodeWindow';
 
 const SCREENSHOT = path.resolve(__dirname, '../../../.vscode-test/failure.png');
@@ -26,10 +26,7 @@ beforeEach(async () => {
   home = new DemoHome(mkdtempSync(path.join(tmpdir(), 'agent-mgr-ui-')));
   server = new VscodeServer(home.dir);
   await server.start();
-  const context = await browser.newContext({ viewport: { width: 1360, height: 800 }, locale: 'en-US' });
-  context.setDefaultTimeout(20_000);
-  window = new VscodeWindow(await context.newPage());
-  await window.open(server.url(home.firstRepo));
+  window = await openVscode('en-US');
 });
 
 afterEach(async (t) => {
@@ -38,6 +35,17 @@ afterEach(async (t) => {
   await server.kill();
   rmSync(home.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
+
+async function openVscode(language: string): Promise<VscodeWindow> {
+  const context = await browser.newContext({ viewport: { width: 1360, height: 800 }, locale: language });
+  context.setDefaultTimeout(20_000);
+  await context.addCookies([{ name: 'vscode.nls.locale', value: language, url: server.address }]);
+  await context.route(TRANSLATIONS_URL, (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: translationsFor(language) }));
+  const opened = new VscodeWindow(await context.newPage());
+  await opened.open(server.url(home.firstRepo));
+  return opened;
+}
 
 async function openTwoSessions(): Promise<void> {
   await window.expand('web-shop');
@@ -93,4 +101,41 @@ test('sessions can be reopened after a restart, with no empty shells left', asyn
   await window.answer('Sessions that were open', 'Reopen');
   await window.expectOpen(2);
   await until('both agents start again', () => home.started === 4);
+});
+
+test('a session can be opened in the window of its repo', async () => {
+  await window.expand('payments-api');
+  const other = await window.nextWindow(() => window.choose('Retry failed', 'Open in a new window'));
+  await other.expectOpen(1);
+  await window.expectOpen(0, 1);
+  assert.match(await window.openSession('Retry failed').innerText(), /another window/);
+  await until('the agent starts', () => home.started === 1);
+});
+
+test('an open session can be moved to the window of its repo', async () => {
+  await openTwoSessions();
+  const other = await window.nextWindow(async () => {
+    await window.choose('Retry failed', 'Open in a new window');
+    await window.confirm('Move');
+  });
+  await other.expectOpen(1, 1);
+  await window.expectOpen(1, 1);
+  await until('the agent starts again', () => home.started === 3);
+});
+
+test('the interface is in Spanish when VS Code is', async () => {
+  await window.page.context().close();
+  window = await openVscode('es');
+  await until('the side bar is in Spanish', async () => (await window.sidebar()).includes('No hay sesiones abiertas'));
+
+  await window.expand('payments-api');
+  await window.session('Retry failed').click();
+  await window.expectOpen(1);
+  const other = await window.nextWindow(async () => {
+    await window.choose('Retry failed', 'Abrir en ventana nueva');
+    await window.confirm('Mover');
+  });
+  await other.expectOpen(1);
+  await window.expectOpen(0, 1);
+  assert.match(await window.openSession('Retry failed').innerText(), /otra ventana/);
 });

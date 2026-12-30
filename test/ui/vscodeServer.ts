@@ -1,5 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import * as path from 'node:path';
 import { until } from './until';
@@ -9,6 +9,18 @@ const VERSION = '1.150.0';
 const ROOT = path.resolve(__dirname, '../../..');
 const PROGRAM = path.join(ROOT, '.vscode-test', VERSION);
 const EXTENSION_FILES = ['package.json', 'package.nls.json', 'package.nls.es.json', 'l10n', 'media', 'out/src'];
+
+/** Where VS Code for the web looks for its own texts in other languages. */
+export const TRANSLATIONS_URL = 'https://www.vscode-unpkg.net/nls/**';
+
+/**
+ * Stands in for them, so the tests do not need the network: the texts of VS Code stay in English,
+ * but it says that it is in that language, and that is what extensions look at.
+ */
+export function translationsFor(language: string): string {
+  const english = readFileSync(path.join(PROGRAM, 'out/nls.messages.js'), 'utf8');
+  return `${english}\nglobalThis._VSCODE_NLS_LANGUAGE=${JSON.stringify(language)};`;
+}
 
 /** Downloads VS Code the first time. */
 export function installVscode(): void {
@@ -34,8 +46,12 @@ export class VscodeServer {
     }
   }
 
+  get address(): string {
+    return `http://127.0.0.1:${this.port}`;
+  }
+
   url(folder: string): string {
-    return `http://127.0.0.1:${this.port}/?folder=${encodeURIComponent(folder)}`;
+    return `${this.address}/?folder=${encodeURIComponent(folder)}`;
   }
 
   async start(): Promise<void> {
@@ -52,7 +68,7 @@ export class VscodeServer {
       // Nothing from the real environment, such as accounts or tokens.
       env: { HOME: home, SHELL: '/bin/bash', LANG: 'C.UTF-8', PATH: `${home}/bin:/usr/bin:/bin` },
     });
-    await until('VS Code starts', async () => (await fetch(`http://127.0.0.1:${this.port}/version`)).ok);
+    await until('VS Code starts', async () => (await fetch(`${this.address}/version`)).ok);
   }
 
   /** Stops it at once, with its terminals, as when the system restarts. */
