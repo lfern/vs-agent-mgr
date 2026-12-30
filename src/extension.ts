@@ -61,7 +61,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     sessions,
     registerListCommands(tree, view, store),
     openSessions,
-    vscode.window.createTreeView('agentMgr.open', { treeDataProvider: openSessions }),
     registerCommand('agentMgr.goToOpen', ({ signalFile }: OpenSession) => alerts.goTo(signalFile)),
     registerCommand('agentMgr.closeOpen', ({ signalFile }: OpenSession) => launcher.close(signalFile)),
     registerCommand('agentMgr.openShell', (target: OpenSession | Node) => openShell(target, launcher)),
@@ -75,6 +74,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   // The launcher first: signals need to know which terminals belong to this window.
   await launcher.start();
+  openSessions.selectActive();
   await signals.start();
   await tree.reloadState();
   void sessions.offerRestore();

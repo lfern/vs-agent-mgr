@@ -66,6 +66,24 @@ export class VscodeWindow {
     return this.page.locator('.tabs-container .terminal-tab .label-name').allInnerTexts();
   }
 
+  tab(title: string): Locator {
+    return this.page.locator('.tabs-container .terminal-tab', { hasText: title });
+  }
+
+  /** Waits for this session to be the only one selected in the list of the open ones. */
+  async expectSelected(title: string): Promise<void> {
+    const selected = this.page.locator('.sidebar .pane').nth(0).locator('.monaco-list-row.selected');
+    await until(`"${title}" is selected`, async () => {
+      const rows = await selected.allInnerTexts();
+      return rows.length === 1 && rows[0].includes(title);
+    });
+  }
+
+  /** Whether what is typed goes to a terminal. */
+  isTypingInTerminal(): Promise<boolean> {
+    return this.page.locator('.xterm-helper-textarea:focus').count().then((count) => count === 1);
+  }
+
   /** Waits for this number of tabs, and to see them in the list of open sessions with those of other windows. */
   async expectOpen(count: number, elsewhere = 0): Promise<void> {
     let seen = '';
