@@ -9,6 +9,7 @@ import { OneAtATime } from './oneAtATime';
 import { withoutShell } from './shell';
 import type { SessionState } from './signals';
 import { writeJson } from './store';
+import { terminalOfTab } from './tabTerminal';
 import { setTabTitle } from './tabTitle';
 
 const MINUTE = 60_000;
@@ -62,6 +63,10 @@ export class Launcher implements vscode.Disposable {
   private readonly closing = new Set<vscode.Terminal>();
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChange = this.changed.event;
+  private inFront?: string;
+  private readonly activeChanged = new vscode.EventEmitter<void>();
+  /** The tab in front has another session, or none. */
+  readonly onDidChangeActive = this.activeChanged.event;
   private readonly starting = new OneAtATime();
   private askedForTrust = false;
   /** Clicked in this window before it was trusted. */
@@ -95,6 +100,10 @@ export class Launcher implements vscode.Disposable {
         this.waiting = undefined;
         await this.handleRequests();
       }),
+      // All of them: each one can change without the others.
+      vscode.window.onDidChangeActiveTerminal(() => this.checkActive()),
+      vscode.window.tabGroups.onDidChangeTabs(() => this.checkActive()),
+      vscode.window.tabGroups.onDidChangeTabGroups(() => this.checkActive()),
     );
     await this.findOwnTerminals();
     await this.launches.start(() => this.changed.fire());
@@ -141,9 +150,17 @@ export class Launcher implements vscode.Disposable {
   /** Every session running, in this window or in another. */
   async sessions(): Promise<OpenSession[]> {
     const others = (await this.readRunning()).filter((l) => !this.owns(l.signalFile));
-    const pick = ({ signalFile, sessionId, title, cwd, agentFolder }: Launch, here: boolean) =>
-      ({ signalFile, sessionId, title, cwd, agentFolder, here });
-    return [...this.open.map((o) => pick(o, true)), ...others.map((l) => pick(l, false))];
+    return [...this.open.map((o) => toSession(o, true)), ...others.map((l) => toSession(l, false))];
+  }
+
+  /** The session of the tab in front, if it has one. */
+  activeSession(): OpenSession | undefined {
+    const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+    if (!(tab?.input instanceof vscode.TabInputTerminal)) return undefined;
+    const { activeTerminal, terminals } = vscode.window;
+    const terminal = terminalOfTab(tab.label, activeTerminal, this.open.map((o) => o.terminal), terminals);
+    const own = this.open.find((o) => o.terminal === terminal);
+    return own && toSession(own, true);
   }
 
   /** Closes a session of this window. */
@@ -232,8 +249,17 @@ export class Launcher implements vscode.Disposable {
     this.requests.dispose();
     this.launches.dispose();
     this.changed.dispose();
+    this.activeChanged.dispose();
     this.open.forEach((o) => clearInterval(o.titleTimer));
     vscode.Disposable.from(...this.subscriptions).dispose();
+  }
+
+  /** The tabs also change every time an agent writes its title. */
+  private checkActive(): void {
+    const signalFile = this.activeSession()?.signalFile;
+    if (signalFile === this.inFront) return;
+    this.inFront = signalFile;
+    this.activeChanged.fire();
   }
 
   /** Resuming a session twice would make two agents write to the same history. */
@@ -380,6 +406,10 @@ export class Launcher implements vscode.Disposable {
     this.open = this.open.filter((o) => o.terminal !== terminal);
     this.changed.fire();
   }
+}
+
+function toSession({ signalFile, sessionId, title, cwd, agentFolder }: Launch, here: boolean): OpenSession {
+  return { signalFile, sessionId, title, cwd, agentFolder, here };
 }
 
 /**

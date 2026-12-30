@@ -4,6 +4,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- The session of the tab in front is selected in the list of open sessions.
+
 ## [0.4.2] - 2026-12-29
 
 ### Changed

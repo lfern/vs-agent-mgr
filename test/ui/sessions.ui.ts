@@ -83,6 +83,19 @@ test('a double click opens a session only once', async () => {
   assert.equal(home.started, 1);
 });
 
+test('the session of the active tab is selected in the list', async () => {
+  await openTwoSessions();
+  await window.expectSelected('Retry failed');
+  await window.tab('Add filters').click();
+  await window.expectSelected('Add filters');
+  await until('the terminal keeps the focus', () => window.isTypingInTerminal());
+  await window.tab('Retry failed').click();
+  await window.expectSelected('Retry failed');
+
+  await window.reload();
+  await window.expectSelected('Retry failed');
+});
+
 test('sessions survive a reload of the window', async () => {
   await openTwoSessions();
   await window.reload();

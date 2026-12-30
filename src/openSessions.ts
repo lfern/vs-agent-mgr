@@ -16,6 +16,7 @@ const STATES: Record<SessionState, { text: () => string; icon: string; color?: s
 export class OpenSessionsView implements vscode.TreeDataProvider<OpenSession>, vscode.Disposable {
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.changed.event;
+  private readonly view: vscode.TreeView<OpenSession>;
   private readonly subscriptions: vscode.Disposable[];
   /** Sessions already looked for in the history, to not read it again and again. */
   private readonly searched = new Set<string>();
@@ -26,7 +27,31 @@ export class OpenSessionsView implements vscode.TreeDataProvider<OpenSession>, v
     private readonly tree: RepoTree,
   ) {
     const refresh = () => this.changed.fire();
-    this.subscriptions = [launcher.onDidChange(refresh), signals.onDidChange(refresh), tree.onDidChangeTreeData(refresh)];
+    this.view = vscode.window.createTreeView('agentMgr.open', { treeDataProvider: this });
+    this.subscriptions = [
+      this.view,
+      launcher.onDidChange(refresh),
+      signals.onDidChange(refresh),
+      tree.onDidChangeTreeData(refresh),
+      launcher.onDidChangeActive(() => this.selectActive()),
+      this.view.onDidChangeVisibility(() => this.selectActive()),
+      // Going to a session of another window leaves that one selected here.
+      vscode.window.onDidChangeWindowState(({ focused }) => focused && this.selectActive()),
+    ];
+  }
+
+  /** Selects the session of the tab in front, to know which one it is. */
+  selectActive(): void {
+    const session = this.launcher.activeSession();
+    // Selecting in a hidden view would open the side bar.
+    if (!session || !this.view.visible) return;
+    // It fails if the session closes meanwhile: then there is nothing to select.
+    this.view.reveal(session, { select: true, focus: false }).then(undefined, () => undefined);
+  }
+
+  /** VS Code needs it to select a session. */
+  getParent(): undefined {
+    return undefined;
   }
 
   async getChildren(parent?: OpenSession): Promise<OpenSession[]> {
