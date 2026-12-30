@@ -82,7 +82,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // The launcher first: signals need to know which terminals belong to this window.
   await launcher.start();
   openSessions.selectActive();
-  showTabButton();
   await signals.start();
   await tree.reloadState();
   void sessions.offerRestore();

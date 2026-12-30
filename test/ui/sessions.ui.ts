@@ -106,6 +106,8 @@ test('a terminal can be opened from the tab of a session', async () => {
   await window.expectSelected('Retry failed');
   assert.equal(await button.count(), 1);
 
+  await window.reload();
+  await button.waitFor();
   await window.page.locator('.tabs-container .tab', { hasText: 'Welcome' }).click();
   await button.waitFor({ state: 'detached' });
 });

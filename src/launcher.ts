@@ -109,6 +109,8 @@ export class Launcher implements vscode.Disposable {
     await this.launches.start(() => this.changed.fire());
     await this.requests.start(() => void this.handleRequests());
     await this.handleRequests();
+    // Its tabs were there before their sessions were known.
+    this.checkActive();
   }
 
   /** Runs it in this window or, if asked, in the one of its repo. */
