@@ -54,20 +54,21 @@ function readLine(text: string, pattern: RegExp, now: number): { percent: number
   return line && percent ? { percent: Number(percent), resetsAt: parseReset(line, now) } : undefined;
 }
 
-/** "resets Dec 30, 5am (UTC)", also with minutes or, for today, without a date. */
+/** "resets Dec 30, 5am (UTC)", also with minutes, with a year ("Jan 6, 2027, 5am") or, for today, without a date. */
 function parseReset(line: string, now: number): number | undefined {
-  const match = /resets (?:([A-Z][a-z]{2}) (\d+)(?:, | at ))?(\d+)(?::(\d+))?\s?([ap])m \(UTC\)/.exec(line);
+  const match = /resets (?:([A-Z][a-z]{2}) (\d+)(?:, (\d{4}))?(?:, | at ))?(\d+)(?::(\d+))?\s?([ap])m \(UTC\)/.exec(line);
   if (!match) return undefined;
-  const [, monthName, day, hour, minute = '0', half] = match;
+  const [, monthName, day, year, hour, minute = '0', half] = match;
   const today = new Date(now);
   const month = monthName ? MONTHS.indexOf(monthName) : today.getUTCMonth();
   if (month < 0) return undefined;
   const hours = (Number(hour) % 12) + (half === 'p' ? 12 : 0);
-  const at = (year: number, date: number) => Date.UTC(year, month, date, hours, Number(minute));
+  const at = (fullYear: number, date: number) => Date.UTC(fullYear, month, date, hours, Number(minute));
   if (!monthName) {
     const time = at(today.getUTCFullYear(), today.getUTCDate());
     return time > now ? time : time + 86_400_000;
   }
+  if (year) return at(Number(year), Number(day));
   // No year: in December, a date in January is next year's.
   const time = at(today.getUTCFullYear(), Number(day));
   return time > now - 30 * 86_400_000 ? time : at(today.getUTCFullYear() + 1, Number(day));
