@@ -13,7 +13,7 @@ const noAgentInternals = {
 };
 
 export default tseslint.config(
-  { ignores: ['out/', 'node_modules/', '.vscode-test/', '*.mjs'] },
+  { ignores: ['out/', 'node_modules/', '.vscode-test/', '.worktrees/', '*.mjs'] },
   eslint.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
   { languageOptions: { parserOptions: { project: './tsconfig.json', tsconfigRootDir: import.meta.dirname } } },
